@@ -46,6 +46,72 @@ import { RoomEnvironment } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/exam
 const logoPaths = [{"x":0,"y":0,"d":"M 200.0300750732422 99.9986572265625 C 200.0324298464693 93.98955202102661 199.4969848394394 87.99231147766113 198.4300994873047 82.07867431640625 L 176.9000701904297 97.93865966796875 C 176.9000701904297 98.62865966558456 176.9000701904297 99.30865722894669 176.9000701904297 99.9986572265625 C 176.917867699638 117.2028694152832 171.17349433898926 133.9174633026123 160.58335876464844 147.47601318359375 C 149.99322319030762 161.0345630645752 135.16747665405273 170.65595722198486 118.47112274169922 174.8052978515625 C 101.7747688293457 178.95463848114014 84.16972064971924 177.3928952217102 68.46453094482422 170.36920166015625 C 52.7593412399292 163.3455080986023 39.85882377624512 151.26452255249023 31.820850372314453 136.053466796875 C 23.78287696838379 120.84241104125977 21.07055640220642 103.37760543823242 24.116626739501953 86.4451904296875 C 27.162697076797485 69.51277542114258 35.79166889190674 54.08824920654297 48.6269416809082 42.6322021484375 C 61.46221446990967 31.17615509033203 77.76434707641602 24.348613142967224 94.93273162841797 23.238737106323242 C 112.10111618041992 22.12886106967926 129.14662170410156 26.80058002471924 143.35008239746094 36.5086669921875 L 162.8000946044922 22.178678512573242 C 145.1509246826172 7.936209678649902 123.18465232849121 0.11598330282140523 100.50585174560547 0.0012799754040315747 C 77.82705116271973 -0.11342335201334208 55.78280067443848 7.4842071533203125 37.9904670715332 21.547422409057617 C 20.19813346862793 35.61063766479492 7.714577913284302 55.30411911010742 2.5882456302642822 77.396240234375 C -2.5380866527557373 99.48836135864258 -0.0026798248291015625 122.66690444946289 9.778430938720703 143.12835693359375 C 19.559541702270508 163.5898094177246 36.00537300109863 180.11879062652588 56.4172248840332 190.00299072265625 C 76.82907676696777 199.88719081878662 99.99447441101074 202.53948497772217 122.11217498779297 197.524658203125 C 144.2298755645752 192.50983142852783 163.98605346679688 180.12576866149902 178.1388397216797 162.40460205078125 C 192.2916259765625 144.68343544006348 200.00034827983472 122.67774772644043 200.0000457763672 99.9986572265625 L 200.0300750732422 99.9986572265625 Z"},{"x":61.96875,"y":38.8486328125,"d":"M 117.19000244140625 0 C 121.94805479049683 6.138443946838379 125.9751718044281 12.81000804901123 129.19000244140625 19.879974365234375 L 38.07000732421875 87.03997802734375 L 0 63.16998291015625 L 0 34.4599609375 L 38.07000732421875 58.33001708984375 L 117.19000244140625 0 Z"}];
 const $=id=>document.getElementById(id);
 const stage=$('stage'),msg=$('message');
+// CPU canvas fallback: project the same extruded acrylic contour and exact vector logo.
+function initFallback(){
+ const canvas=document.createElement('canvas'),cx=canvas.getContext('2d');
+ if(!cx)throw new Error('Canvas unavailable');
+ canvas.setAttribute('aria-label','Упрощённая интерактивная модель брелка');stage.prepend(canvas);msg.hidden=true;
+ stage.querySelector('.stage-top .chip').textContent='Canvas · резервный режим';
+ const contour=[],hole=[];
+ for(let i=0;i<180;i++){const a=i/180*Math.PI*2,d=Math.atan2(Math.sin(a-.91),Math.cos(a-.91)),r=1.04+.23*Math.exp(-Math.pow(d/.26,4));contour.push([r*Math.cos(a),r*Math.sin(a)]);}
+ for(let i=0;i<60;i++){const a=i/60*Math.PI*2;hole.push([.673+.107*Math.cos(a),.866+.107*Math.sin(a)]);}
+ const logos=logoPaths.map(p=>({x:p.x,y:p.y,path:new Path2D(p.d)}));
+ let mode='hang',yaw=-.22,pitch=.08,ty=yaw,tx=pitch,ang=0,vel=0,drag=null,hover=false,dark=false,W=0,H=0,last=performance.now(),raf=0,pointerInside=false;
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ function resize(){const d=Math.min(devicePixelRatio,2);W=stage.clientWidth;H=stage.clientHeight;canvas.width=Math.round(W*d);canvas.height=Math.round(H*d);cx.setTransform(d,0,0,d,0,0);}
+ new ResizeObserver(resize).observe(stage);resize();
+ function setMode(m){mode=m;ty=m==='hang'?-.22:-.15;tx=m==='hang'?.08:-.04;ang=vel=0;hover=false;canvas.style.touchAction=m==='inspect'?'none':'pan-y';$('hang').setAttribute('aria-pressed',m==='hang');$('inspect').setAttribute('aria-pressed',m==='inspect');$('hint').textContent=m==='hang'?'Наведи для раскачивания · Нажми для осмотра':'Перетаскивай для вращения · Видны обе стороны';}
+ $('hang').onclick=()=>setMode('hang');$('inspect').onclick=()=>setMode('inspect');
+ function isHit(e){const r=canvas.getBoundingClientRect();const scale=Math.min(H*.23,W*.27),center=mode==='hang'?[W/2-scale*.31,H/2+scale*.3]:[W/2,H/2];return Math.hypot((e.clientX-r.left-center[0])/scale,(e.clientY-r.top-center[1])/scale)<1.15;}
+ canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;drag={x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,hit:isHit(e),moved:false};canvas.setPointerCapture(e.pointerId);});
+ canvas.addEventListener('pointermove',e=>{if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)>5)drag.moved=true;if(drag.moved){ty+=dx*.012;tx=Math.min(1.3,Math.max(-1.3,tx+dy*.009));if(mode==='hang')vel+=dx*.018;}drag.x=e.clientX;drag.y=e.clientY;}else if(mode==='hang'){const next=isHit(e);if(next&&!hover&&!reduced)vel+=.85;hover=next;}});
+ canvas.addEventListener('pointerup',()=>{if(drag&&!drag.moved&&drag.hit&&mode==='hang')setMode('inspect');drag=null;});
+ canvas.addEventListener('pointercancel',()=>{drag=null;hover=false;});canvas.addEventListener('pointerleave',()=>{if(!drag)hover=false;});
+ function param(){$('roughVal').textContent=Math.round(Number($('rough').value)*100)+'%';$('transVal').textContent=Math.round(Number($('transmission').value)*100)+'%';$('depthVal').textContent=Number($('depth').value).toFixed(1).replace('.',',')+' мм';}
+ for(const id of ['color','rough','transmission','depth'])$(id).addEventListener('input',param);
+ function bg(b){dark=b;$('light').setAttribute('aria-pressed',!b);$('dark').setAttribute('aria-pressed',b);stage.style.color=b?'white':'';}
+ $('light').onclick=()=>bg(false);$('dark').onclick=()=>bg(true);
+ $('reset').onclick=()=>{$('color').value='#54bc0b';$('rough').value=.22;$('transmission').value=.72;$('depth').value=3.2;param();bg(false);setMode('hang');};
+ function rgb(hex){return [parseInt(hex.slice(1,3),16),parseInt(hex.slice(3,5),16),parseInt(hex.slice(5,7),16)];}
+ function tint(c,f,add=0,a=1){return 'rgba('+c.map(n=>Math.max(0,Math.min(255,Math.round(n*f+add)))).join(',')+','+a+')';}
+ function path(points){cx.beginPath();points.forEach((p,i)=>i?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1]));cx.closePath();}
+ function metalEllipse(x,y,rx,ry,width,rot=0){
+   cx.save();cx.translate(x,y);cx.rotate(rot);const g=cx.createLinearGradient(-rx,-ry,rx,ry);g.addColorStop(0,'#6f7674');g.addColorStop(.19,'#f6f8f4');g.addColorStop(.37,'#9da49f');g.addColorStop(.56,'#e9ece8');g.addColorStop(.82,'#838b87');g.addColorStop(1,'#dde1dc');cx.lineCap='round';
+   cx.beginPath();cx.ellipse(0,0,rx,ry,0,0,Math.PI*2);cx.lineWidth=width+1.6;cx.strokeStyle=dark?'#2b302b':'#8a9389';cx.stroke();cx.strokeStyle=g;cx.lineWidth=width;cx.stroke();
+   cx.strokeStyle='rgba(255,255,255,.47)';cx.lineWidth=Math.max(1,width*.16);cx.beginPath();cx.ellipse(-width*.13,-width*.18,rx,ry,0,Math.PI*.96,Math.PI*1.92);cx.stroke();cx.restore();
+ }
+ function draw(time){raf=requestAnimationFrame(draw);const dt=Math.min(.04,(time-last)/1000);last=time;const k=1-Math.exp(-10*dt);yaw+=(ty-yaw)*k;pitch+=(tx-pitch)*k;
+   if(mode==='hang'&&!reduced){vel+=(-12*(ang-(hover?.10:0))-3.6*vel)*dt;ang+=vel*dt;}else{ang+=(0-ang)*k;}
+   cx.clearRect(0,0,W,H);cx.fillStyle=dark?'#292d29':'#f1f3ec';cx.fillRect(0,0,W,H);
+   const S=Math.min(H*(mode==='hang'?.235:.285),W*.31),pivot=[W*.52+S*.43,H*.5-S*.70],angle=mode==='hang'?ang:0,ca=Math.cos(angle),sa=Math.sin(angle),cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),Z=Number($('depth').value)*.043/2;
+   const localCenter=mode==='hang'?[-.758,-.966]:[0,0],origin=mode==='hang'?pivot:[W/2,H/2];
+   function pr(x,y,z){const a=cy*x+sy*z+localCenter[0],b=-sp*sy*x+cp*y+sp*cy*z+localCenter[1];return [origin[0]+S*(ca*a-sa*b),origin[1]-S*(sa*a+ca*b),sy*x-sp*y+cy*cp*z];}
+   const color=rgb($('color').value),trans=Number($('transmission').value),rough=Number($('rough').value),near=cy*cp>=0?Z:-Z,far=-near;
+   if(mode==='hang'){const rx=S*.45,ry=S*.47;metalEllipse(pivot[0],pivot[1]-S*.49,rx,ry,S*.105,-.12);metalEllipse(pivot[0]+S*.022,pivot[1]-S*.49,rx-S*.014,ry-S*.014,S*.037,-.12);}
+   // A faint, soft physical-looking shadow on the neutral backdrop.
+   const cen=pr(0,0,0);cx.save();cx.globalAlpha=dark?.22:.13;cx.filter='blur('+Math.max(3,S*.07)+'px)';cx.fillStyle=dark?'#000':'#76816c';cx.beginPath();cx.ellipse(cen[0]+S*.055,cen[1]+S*.09,Math.max(S*.1,S*Math.abs(cy)),S*.96,angle,0,Math.PI*2);cx.fill();cx.restore();
+   function face(z,front){cx.beginPath();for(const loop of [contour,hole]){loop.forEach((p,i)=>{const q=pr(p[0],p[1],z);i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]);});cx.closePath();}
+     const c=pr(0,0,z),g=cx.createLinearGradient(c[0]-S*.76,c[1]-S*.9,c[0]+S*.72,c[1]+S*.96);
+     g.addColorStop(0,tint(color,1.06,18,1-trans*.18));g.addColorStop(.45,tint(color,.91,2,1-trans*.11));g.addColorStop(1,tint(color,.70,9,1-trans*.15));cx.fillStyle=g;cx.fill('evenodd');
+     cx.strokeStyle=tint(color,.65,8,.72);cx.lineWidth=Math.max(1,S*.018);cx.stroke();
+     if(front){cx.save();cx.clip('evenodd');const glow=cx.createRadialGradient(c[0]-S*.44,c[1]-S*.65,0,c[0]-S*.35,c[1]-S*.53,S*1.7);glow.addColorStop(0,'rgba(254,255,234,'+(0.03+(1-rough)*.14)+')');glow.addColorStop(.5,'rgba(250,255,223,.015)');glow.addColorStop(1,'rgba(0,40,0,.13)');cx.fillStyle=glow;cx.fillRect(c[0]-S*2,c[1]-S*2,S*4,S*4);cx.restore();}
+   }
+   face(far,false);
+   for(const loop of [contour,hole]){const quads=[];for(let i=0;i<loop.length;i++){const p=loop[i],q=loop[(i+1)%loop.length],a=pr(p[0],p[1],far),b=pr(q[0],q[1],far),c=pr(q[0],q[1],near),d=pr(p[0],p[1],near);quads.push({pts:[a,b,c,d],z:(a[2]+b[2]+c[2]+d[2])/4,i});}
+   quads.sort((a,b)=>a.z-b.z);for(const q of quads){path(q.pts);const a=q.i/loop.length*Math.PI*2;cx.fillStyle=tint(color,.63+.30*(.5+.5*Math.sin(a+.7)),13,.96);cx.fill();}}
+   face(near,true);
+   // A thin bevel highlight follows the same shape, not a thick plastic rim.
+   cx.save();cx.beginPath();for(let i=8;i<115;i++){const p=contour[i],q=pr(p[0]*.988,p[1]*.988,near);i===8?cx.moveTo(q[0],q[1]):cx.lineTo(q[0],q[1]);}cx.strokeStyle='rgba(236,255,203,'+(0.2+(1-rough)*.2)+')';cx.lineWidth=Math.max(1,S*.015);cx.stroke();cx.restore();
+   // Print generated from the source's exact paths, projected onto the visible face.
+   const o=pr(0,0,near+.001*Math.sign(near)),px=pr(near>0?1:-1,0,near),py=pr(0,-1,near),L=1.47/200;
+   cx.save();cx.transform((px[0]-o[0])*L,(px[1]-o[1])*L,(py[0]-o[0])*L,(py[1]-o[1])*L,o[0],o[1]);cx.translate(-100,-100);cx.fillStyle='#f9fcf4';for(const l of logos){cx.save();cx.translate(l.x,l.y);cx.fill(l.path);cx.restore();}cx.restore();
+   const h=pr(.673,.866,near),j=pr(.758,.966,near);metalEllipse(j[0],j[1],S*.087,S*.15,S*.058,-.48+angle+yaw*.25);
+ }
+ raf=requestAnimationFrame(draw);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(raf);raf=0;}else if(!raf){last=performance.now();raf=requestAnimationFrame(draw);}});
+ window.addEventListener('pagehide',()=>cancelAnimationFrame(raf)); 
+}
+
 try{
  const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -125,7 +191,7 @@ try{
  frameId=requestAnimationFrame(loop);
  document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(frameId);frameId=0;}else if(!frameId){last=performance.now();frameId=requestAnimationFrame(loop);}});
  window.addEventListener('pagehide',()=>{cancelAnimationFrame(frameId);renderer.dispose();env.dispose();});
-}catch(error){console.error(error);msg.textContent='3D не удалось запустить. Проверь, поддерживает ли браузер WebGL, и обнови страницу.';msg.hidden=false;}
+}catch(error){console.warn('WebGL unavailable, switching to canvas fallback',error);try{initFallback();}catch(e){console.error(e);msg.textContent='3D не удалось запустить. Проверь, поддерживает ли браузер WebGL, и обнови страницу.';msg.hidden=false;}}
 </script>
 </body>
 </html>
