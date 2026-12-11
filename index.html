@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Workshop — 01 / Сбер</title>
+<style>
+:root{font-family:"IBM Plex Sans",Arial,sans-serif;color:#20241f;background:#f9faf8;font-synthesis:none}
+*{box-sizing:border-box}body{margin:0}button,input{font:inherit}button{cursor:pointer}
+header{padding:24px 36px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e6e8e3;font-size:13px}
+header strong{letter-spacing:.05em}header span{color:#81857e}main{max-width:1360px;margin:0 auto;padding:28px 36px 40px}
+.intro{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:20px}.eyebrow{font-size:12px;color:#81857e;letter-spacing:.04em}h1{font-size:46px;line-height:1.08;letter-spacing:-.04em;margin:8px 0}p{font-size:15px;line-height:1.55;margin:8px 0;color:#676b66}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 288px;gap:20px}.stage{position:relative;min-height:610px;border:1px solid #e4e7e0;border-radius:24px;overflow:hidden;background:#f2f4ee;isolation:isolate}.stage canvas{width:100%;height:100%;position:absolute;inset:0;display:block;touch-action:pan-y;cursor:grab}.stage canvas:active{cursor:grabbing}
+.stage-top,.stage-foot{position:absolute;left:20px;right:20px;z-index:1;display:flex;align-items:center;justify-content:space-between;pointer-events:none}.stage-top{top:20px}.stage-foot{bottom:18px;color:#70756c;font-size:12px}.chip{display:inline-flex;align-items:center;gap:7px;border:1px solid #dde2d7;border-radius:20px;padding:8px 12px;background:#ffffffb8;font-size:12px}.dot{width:7px;height:7px;background:#58ae16;border-radius:100%}.actions{display:flex;gap:7px;pointer-events:auto}.btn{border:1px solid #dce1d8;background:#ffffffc7;border-radius:30px;padding:9px 14px;color:#333;font-size:12px}.btn:hover,.btn:focus-visible{background:#fff;border-color:#a3af98}.btn[aria-pressed=true]{background:#22271e;color:#fff;border-color:#22271e}.stage-msg{position:absolute;z-index:2;inset:0;display:grid;place-items:center;text-align:center;padding:24px;background:#f4f6f0;color:#6c7168;font-size:14px}.stage-msg[hidden]{display:none}
+.panel{border:1px solid #e4e7e0;background:#fff;border-radius:24px;padding:22px;display:flex;flex-direction:column;gap:24px}.panel h2{font-size:17px;margin:0 0 5px;font-weight:500}.small{font-size:12px;color:#858a82}.field{display:grid;gap:10px}.field label{font-size:13px;display:flex;justify-content:space-between;align-items:center}.field output{font-variant-numeric:tabular-nums;color:#8c9287}.field input[type=range]{width:100%;accent-color:#4fa40f;height:6px}.field input[type=color]{width:34px;height:26px;padding:0;background:none;border:0;cursor:pointer}.field input[type=color]::-webkit-color-swatch{border:1px solid #d7ddd1;border-radius:6px}.line{height:1px;background:#edf0ea}.panel .btn{width:100%;padding:12px}.meta{margin-top:auto;display:flex;justify-content:space-between;gap:10px;font-size:11px;color:#90958c}.footer{margin-top:16px;font-size:12px;color:#888d84}.footer span{float:right}
+@media(max-width:800px){header{padding:18px 20px}main{padding:20px}.layout{grid-template-columns:1fr}.stage{min-height:490px}.panel{display:grid;grid-template-columns:1fr 1fr;gap:20px}.panel>div:first-child,.panel .line,.panel .meta,.panel .reset{grid-column:1/-1}h1{font-size:38px}.intro{align-items:start;flex-direction:column;gap:0}.stage-foot{left:12px;right:12px}.stage-top{left:12px;right:12px}.stage-foot>span:last-child{display:none}}
+@media(max-width:420px){main{padding:12px}.stage{min-height:415px}.stage-top .chip{font-size:10px;padding:7px 8px}.btn{padding:8px 10px}}
+</style>
+</head>
+<body>
+<header><strong>WORKSHOP</strong><span>3D / 01</span></header>
+<main>
+<div class="intro"><div><span class="eyebrow">БРЕЛОКИ / ПЕРВЫЙ ПРОТОТИП</span><h1>Сбер</h1><p>Зелёный акрил, белый логотип и металлическое крепление</p></div><span class="chip"><span class="dot"></span> Модель v01</span></div>
+<div class="layout">
+<section class="stage" id="stage" aria-label="Интерактивная 3D-модель брелка Сбер">
+<div class="stage-top"><span class="chip">WebGL · 3D</span><div class="actions"><button class="btn" id="hang" aria-pressed="true">На кольце</button><button class="btn" id="inspect" aria-pressed="false">Осмотр</button></div></div>
+<div class="stage-msg" id="message" role="status">Загружаем 3D-модель…</div>
+<div class="stage-foot"><span id="hint">Наведи для раскачивания · Нажми для осмотра</span><span>Перетаскивай, чтобы вращать</span></div>
+</section>
+<aside class="panel"><div><h2>Материал</h2><p class="small">Настрой акрил по референсу</p></div>
+<div class="field"><label for="color">Цвет <input id="color" type="color" value="#54bc0b"></label></div>
+<div class="field"><label for="rough">Матовость <output id="roughVal">22%</output></label><input id="rough" type="range" min="0.05" max="0.6" step="0.01" value="0.22"></div>
+<div class="field"><label for="transmission">Прозрачность <output id="transVal">72%</output></label><input id="transmission" type="range" min="0" max="1" step="0.01" value="0.72"></div>
+<div class="field"><label for="depth">Толщина <output id="depthVal">3,2 мм</output></label><input id="depth" type="range" min="1.8" max="6" step="0.2" value="3.2"></div>
+<div class="line"></div>
+<div class="field"><label for="bg">Фон</label><div class="actions"><button class="btn" id="light" aria-pressed="true">Светлый</button><button class="btn" id="dark" aria-pressed="false">Тёмный</button></div></div>
+<div class="reset"><button class="btn" id="reset">Сбросить настройки</button></div>
+<div class="meta"><span>Акрил / сталь</span><span>SVG из Figma</span></div>
+</aside></div>
+<div class="footer">Екатерина Стойилкович · тестовая мастерская <span>01 / 06</span></div>
+</main>
+<script>window.addEventListener("error",function(e){if(e.target&&e.target.tagName==="SCRIPT"){const m=document.getElementById("message");m.textContent="Не удалось загрузить 3D. Обнови страницу или проверь интернет.";m.hidden=false;}},true);</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+import { RoomEnvironment } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/environments/RoomEnvironment.js';
+const logoPaths = [{"x":0,"y":0,"d":"M 200.0300750732422 99.9986572265625 C 200.0324298464693 93.98955202102661 199.4969848394394 87.99231147766113 198.4300994873047 82.07867431640625 L 176.9000701904297 97.93865966796875 C 176.9000701904297 98.62865966558456 176.9000701904297 99.30865722894669 176.9000701904297 99.9986572265625 C 176.917867699638 117.2028694152832 171.17349433898926 133.9174633026123 160.58335876464844 147.47601318359375 C 149.99322319030762 161.0345630645752 135.16747665405273 170.65595722198486 118.47112274169922 174.8052978515625 C 101.7747688293457 178.95463848114014 84.16972064971924 177.3928952217102 68.46453094482422 170.36920166015625 C 52.7593412399292 163.3455080986023 39.85882377624512 151.26452255249023 31.820850372314453 136.053466796875 C 23.78287696838379 120.84241104125977 21.07055640220642 103.37760543823242 24.116626739501953 86.4451904296875 C 27.162697076797485 69.51277542114258 35.79166889190674 54.08824920654297 48.6269416809082 42.6322021484375 C 61.46221446990967 31.17615509033203 77.76434707641602 24.348613142967224 94.93273162841797 23.238737106323242 C 112.10111618041992 22.12886106967926 129.14662170410156 26.80058002471924 143.35008239746094 36.5086669921875 L 162.8000946044922 22.178678512573242 C 145.1509246826172 7.936209678649902 123.18465232849121 0.11598330282140523 100.50585174560547 0.0012799754040315747 C 77.82705116271973 -0.11342335201334208 55.78280067443848 7.4842071533203125 37.9904670715332 21.547422409057617 C 20.19813346862793 35.61063766479492 7.714577913284302 55.30411911010742 2.5882456302642822 77.396240234375 C -2.5380866527557373 99.48836135864258 -0.0026798248291015625 122.66690444946289 9.778430938720703 143.12835693359375 C 19.559541702270508 163.5898094177246 36.00537300109863 180.11879062652588 56.4172248840332 190.00299072265625 C 76.82907676696777 199.88719081878662 99.99447441101074 202.53948497772217 122.11217498779297 197.524658203125 C 144.2298755645752 192.50983142852783 163.98605346679688 180.12576866149902 178.1388397216797 162.40460205078125 C 192.2916259765625 144.68343544006348 200.00034827983472 122.67774772644043 200.0000457763672 99.9986572265625 L 200.0300750732422 99.9986572265625 Z"},{"x":61.96875,"y":38.8486328125,"d":"M 117.19000244140625 0 C 121.94805479049683 6.138443946838379 125.9751718044281 12.81000804901123 129.19000244140625 19.879974365234375 L 38.07000732421875 87.03997802734375 L 0 63.16998291015625 L 0 34.4599609375 L 38.07000732421875 58.33001708984375 L 117.19000244140625 0 Z"}];
+const $=id=>document.getElementById(id);
+const stage=$('stage'),msg=$('message');
+try{
+ const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;renderer.outputColorSpace=THREE.SRGBColorSpace;
+ stage.prepend(renderer.domElement);
+ const scene=new THREE.Scene();scene.background=new THREE.Color('#f1f3ec');
+ const camera=new THREE.PerspectiveCamera(34,1,.1,60);camera.position.set(0,0,8.5);camera.lookAt(0,0,0);
+ const pmrem=new THREE.PMREMGenerator(renderer);const room=new RoomEnvironment();const env=pmrem.fromScene(room,.045);scene.environment=env.texture;room.dispose();pmrem.dispose();scene.environmentIntensity=.78;
+ scene.add(new THREE.HemisphereLight(0xf9fff1,0x7d8b6b,1.1));
+ const key=new THREE.DirectionalLight(0xffffff,2.0);key.position.set(-3.5,5,6);scene.add(key);
+ const fill=new THREE.DirectionalLight(0xe0e8ff,.9);fill.position.set(4,-1,3);scene.add(fill);
+ const rim=new THREE.DirectionalLight(0xffffff,1.4);rim.position.set(1,3,-4);scene.add(rim);
+ const acrylic=new THREE.MeshPhysicalMaterial({color:'#54bc0b',metalness:0,roughness:.22,transmission:.72,thickness:.18,ior:1.49,attenuationColor:new THREE.Color('#54bc0b'),attenuationDistance:.65,clearcoat:.18,clearcoatRoughness:.22,envMapIntensity:1.15,side:THREE.FrontSide});
+ const silver=new THREE.MeshPhysicalMaterial({color:0xd3d7d5,metalness:1,roughness:.24,clearcoat:.12,envMapIntensity:1.1});
+ const pivot=new THREE.Group();scene.add(pivot);
+ const swivel=new THREE.Group();pivot.add(swivel);
+ const charm=new THREE.Group();swivel.add(charm);
+ const body=new THREE.Mesh(new THREE.BufferGeometry(),acrylic);charm.add(body);
+ // The body has a single uninterrupted silhouette, with a small integral tab at the upper-right.
+ const R=1.04,a=.91;const holeCenter=new THREE.Vector2(.673,.866);
+ function makeOutline(){
+   const shape=new THREE.Shape(),count=180;
+   for(let i=0;i<=count;i++){const theta=i/count*Math.PI*2,delta=Math.atan2(Math.sin(theta-a),Math.cos(theta-a));const bump=.23*Math.exp(-Math.pow(delta/.26,4));const radius=R+bump;const x=radius*Math.cos(theta),y=radius*Math.sin(theta);if(i===0)shape.moveTo(x,y);else shape.lineTo(x,y);}
+   shape.closePath();const hole=new THREE.Path();hole.absarc(holeCenter.x,holeCenter.y,.107,0,Math.PI*2,true);shape.holes.push(hole);return shape;
+ }
+ // Source logo: the two original vector contours, printed on the acrylic faces.
+ const cn=document.createElement('canvas');cn.width=cn.height=1024;const ctx=cn.getContext('2d');
+ ctx.clearRect(0,0,1024,1024);ctx.fillStyle='#fff';ctx.save();ctx.translate(12,12);ctx.scale(5,5);
+ for(const part of logoPaths){ctx.save();ctx.translate(part.x,part.y);ctx.fill(new Path2D(part.d),'nonzero');ctx.restore();}ctx.restore();
+ const logoTex=new THREE.CanvasTexture(cn);logoTex.colorSpace=THREE.SRGBColorSpace;logoTex.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),8);
+ const printMat=new THREE.MeshStandardMaterial({map:logoTex,transparent:true,alphaTest:.15,roughness:.8,metalness:0,depthWrite:false});
+ const front=new THREE.Mesh(new THREE.PlaneGeometry(1.47,1.47),printMat);const back=new THREE.Mesh(new THREE.PlaneGeometry(1.47,1.47),printMat);back.rotation.y=Math.PI;charm.add(front,back);
+ function updateDepth(mm){
+   const t=Number(mm)*.043,bevel=.017;
+   const geo=new THREE.ExtrudeGeometry(makeOutline(),{depth:t,bevelEnabled:true,bevelThickness:bevel,bevelSize:bevel,bevelSegments:4,curveSegments:48,steps:1});geo.translate(0,0,-t/2);geo.computeVertexNormals();body.geometry.dispose();body.geometry=geo;
+   front.position.z=t/2+bevel+.002;back.position.z=-front.position.z;acrylic.thickness=t+.045;
+ }
+ updateDepth(3.2);
+ function torus(radius,tube){return new THREE.Mesh(new THREE.TorusGeometry(radius,tube,16,64),silver)}
+ const jump=torus(.166,.034);jump.rotation.set(.16,Math.PI*.43,.15);jump.position.set(holeCenter.x+.085,holeCenter.y+.10,.025);charm.add(jump);
+ const ring=torus(.47,.055);ring.rotation.set(.11,-.24,-.15);scene.add(ring);
+ const ring2=torus(.46,.045);ring2.rotation.set(0,0,0);ring2.position.z=.054;ring.add(ring2);
+ const link=torus(.145,.028);link.scale.set(.78,1.15,1);link.rotation.y=Math.PI*.35;swivel.add(link);
+ // Rest position: jump ring at the small molded mounting tab; the disc hangs under it.
+ charm.position.set(-holeCenter.x-.085,-holeCenter.y-.10,0);
+ link.position.set(0,0,0);
+ let mode='hang',desiredX=.08,desiredY=-.22,drag=null,hover=false,angle=0,velocity=0,last=performance.now(),phase=0,frameId=0;
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();
+ function hit(e){const rect=renderer.domElement.getBoundingClientRect();mouse.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);ray.setFromCamera(mouse,camera);return ray.intersectObject(body,false).length>0;}
+ function setMode(next){mode=next;renderer.domElement.style.touchAction=next==='inspect'?'none':'pan-y';$('hang').setAttribute('aria-pressed',next==='hang');$('inspect').setAttribute('aria-pressed',next==='inspect');$('hint').textContent=next==='hang'?'Наведи для раскачивания · Нажми для осмотра':'Перетаскивай для вращения · Видны обе стороны';desiredX=next==='hang'?.08:-.04;desiredY=next==='hang'?-.22:-.15;angle=0;velocity=0;hover=false;}
+ $('hang').onclick=()=>setMode('hang');$('inspect').onclick=()=>setMode('inspect');
+ function start(e){if(e.button!==0&&e.pointerType==='mouse')return;drag={x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,moved:false,hit:hit(e)};renderer.domElement.setPointerCapture(e.pointerId);}
+ function move(e){if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)>5)drag.moved=true;if(drag.moved){if(mode==='hang'){velocity+=dx*.022;desiredY+=dx*.006;desiredX=Math.max(-.5,Math.min(.5,desiredX+dy*.004));}else{desiredY+=dx*.012;desiredX=Math.max(-1.5,Math.min(1.5,desiredX+dy*.010));}}drag.x=e.clientX;drag.y=e.clientY;}
+ else if(mode==='hang'){const h=hit(e);if(h&&!hover&&!reduce)velocity+=.9;hover=h;}}
+ function end(e){if(!drag)return;const d=drag;drag=null;if(!d.moved&&d.hit&&mode==='hang')setMode('inspect');}
+ renderer.domElement.addEventListener('pointerdown',start);renderer.domElement.addEventListener('pointermove',move);renderer.domElement.addEventListener('pointerup',end);renderer.domElement.addEventListener('pointercancel',()=>{drag=null;hover=false});renderer.domElement.addEventListener('pointerleave',()=>{if(!drag)hover=false});
+ function param(){const c=$('color').value;acrylic.color.set(c);acrylic.attenuationColor.set(c);acrylic.roughness=Number($('rough').value);acrylic.clearcoatRoughness=acrylic.roughness;acrylic.transmission=Number($('transmission').value);$('roughVal').textContent=Math.round(acrylic.roughness*100)+'%';$('transVal').textContent=Math.round(acrylic.transmission*100)+'%';}
+ for(const id of ['color','rough','transmission'])$(id).addEventListener('input',param);
+ $('depth').addEventListener('input',()=>{const v=Number($('depth').value);$('depthVal').textContent=v.toFixed(1).replace('.',',')+' мм';updateDepth(v);});
+ function background(dark){scene.background.set(dark?'#292d29':'#f1f3ec');$('light').setAttribute('aria-pressed',!dark);$('dark').setAttribute('aria-pressed',dark);stage.style.color=dark?'white':'';}
+ $('light').onclick=()=>background(false);$('dark').onclick=()=>background(true);
+ $('reset').onclick=()=>{$('color').value='#54bc0b';$('rough').value=.22;$('transmission').value=.72;$('depth').value=3.2;$('depthVal').textContent='3,2 мм';param();updateDepth(3.2);background(false);setMode('hang');};
+ function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();camera.position.z=w/h<.85?8.6:7.4;}
+ new ResizeObserver(resize).observe(stage);resize();msg.hidden=true;
+ const smooth=(current,target,k)=>current+(target-current)*k;
+ function loop(t){frameId=requestAnimationFrame(loop);const dt=Math.min((t-last)/1000,.04);last=t;phase+=dt;const k=1-Math.exp(-9*dt);
+   if(mode==='hang'){
+     const target=hover?.12:0;if(!reduce){velocity+=(-12*(angle-target)-3.6*velocity)*dt;angle+=velocity*dt;}
+     ring.visible=true;link.visible=false;ring.position.set(.45,1.21,0);pivot.position.x=smooth(pivot.position.x,.45,k);pivot.position.y=smooth(pivot.position.y,.72,k);swivel.rotation.z=reduce?0:angle;
+     charm.position.x=smooth(charm.position.x,-holeCenter.x-.085,k);charm.position.y=smooth(charm.position.y,-holeCenter.y-.10,k);
+   }else{
+     ring.visible=false;link.visible=false;pivot.position.x=smooth(pivot.position.x,0,k);pivot.position.y=smooth(pivot.position.y,0,k);swivel.rotation.z=smooth(swivel.rotation.z,0,k);charm.position.x=smooth(charm.position.x,0,k);charm.position.y=smooth(charm.position.y,0,k);
+   }
+   camera.position.z=smooth(camera.position.z,(stage.clientWidth/stage.clientHeight<.85?1.1:0)+(mode==='inspect'?6.4:7.4),k);charm.rotation.x=smooth(charm.rotation.x,desiredX,k);charm.rotation.y=smooth(charm.rotation.y,desiredY,k);
+   renderer.render(scene,camera);
+ }
+ frameId=requestAnimationFrame(loop);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(frameId);frameId=0;}else if(!frameId){last=performance.now();frameId=requestAnimationFrame(loop);}});
+ window.addEventListener('pagehide',()=>{cancelAnimationFrame(frameId);renderer.dispose();env.dispose();});
+}catch(error){console.error(error);msg.textContent='3D не удалось запустить. Проверь, поддерживает ли браузер WebGL, и обнови страницу.';msg.hidden=false;}
+</script>
+</body>
+</html>
