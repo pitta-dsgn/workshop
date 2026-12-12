@@ -67,7 +67,7 @@ if(keyringView){
   $('workshop-number').textContent='3D / В СБОРЕ';
   $('charm-number').textContent='6 подвесок';
   $('charm-title').textContent='Брелок в сборе';
-  document.querySelector('.intro .chip').lastChild.textContent=' Модель v07';
+  document.querySelector('.intro .chip').lastChild.textContent=' Модель v08';
   $('charm-description').textContent='Шесть подвесок на одном кольце';
   document.querySelector('.eyebrow').textContent='БРЕЛОКИ';
   document.body.classList.add('keyring-preview');
@@ -1472,7 +1472,9 @@ function initKeyring(RoundedBoxGeometry) {
     charm.ringHinge=charm.hinge.clone();
     charm.travel=.48/(1+7*charm.chainLength**3);
     charm.angle=(index%2?1:-1)*.024;
+    charm.grabLimit=Math.min(.94,1.42/charm.chainLength);
     charm.speed=0;
+    charm.coast=0;
     charm.emphasis=0;
     charm.weight=charm.arm.clone();
     charm.torque=0;
@@ -1484,11 +1486,12 @@ function initKeyring(RoundedBoxGeometry) {
     charm.torque+=(charm.weight.x*fy-charm.weight.y*fx)/(charm.length**2);
   }
 
-  function stepPendulums(dt,focus){
+  function stepPendulums(dt,focus,held){
     for(const charm of charms){
       charm.weight.copy(charm.arm).applyAxisAngle(forward,charm.angle);
       charm.torque=0;
     }
+    if(held)held.weight.copy(held.center).sub(held.anchor).add(held.pivot.position).sub(held.hinge);
     if(focus){
       for(let i=0;i<charms.length-1;i++)for(let j=i+1;j<charms.length;j++){
         const a=charms[i],b=charms[j],direct=a===focus||b===focus;
@@ -1504,12 +1507,14 @@ function initKeyring(RoundedBoxGeometry) {
       }
     }
     for(const charm of charms){
+      if(charm===held)continue;
       const stiffness=11.5+3.8/Math.max(.76,charm.length);
-      const damping=focus?7.8:7.25;
+      const damping=THREE.MathUtils.lerp(focus?7.8:7.25,2.4,charm.coast);
       const restoring=-stiffness*Math.sin(charm.angle);
       charm.speed+=(restoring+charm.torque-damping*charm.speed)*dt;
       charm.angle+=charm.speed*dt;
-      const limit=Math.min(.44,.80/charm.length);
+      const limit=charm.coast>0?charm.grabLimit:Math.min(.44,.80/charm.length);
+      charm.coast=Math.max(0,charm.coast-dt*.72);
       if(Math.abs(charm.angle)>limit){
         charm.angle=Math.sign(charm.angle)*limit;
         charm.speed=0;
@@ -1573,12 +1578,13 @@ function initKeyring(RoundedBoxGeometry) {
   }
   $('hang').hidden=true;
   $('inspect').hidden=true;
-  $('hint').textContent='Наведи или нажми на подвеску';
+  $('hint').textContent='Возьми подвеску и потяни в сторону';
 
-  let active=null,frame=0,last=0,painted=0;
+  let active=null,frame=0,last=0,painted=0,grab=null;
   let settleWithoutMotion=true;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();
+  const grabPlane=new THREE.Plane(forward),grabPoint=v(0,0,0);
   function requestRender(){
     if(!frame&&!document.hidden)frame=requestAnimationFrame(draw);
   }
@@ -1586,15 +1592,24 @@ function initKeyring(RoundedBoxGeometry) {
     if(id===active)return;
     active=id;
     settleWithoutMotion=true;
-    canvas.style.cursor=id?'pointer':'default';
+    canvas.style.cursor=id?'grab':'default';
     for(const charm of charms)charm.button.classList.toggle('is-current',charm.id===id);
     requestRender();
   }
-  function hit(event){
+  function aim(event){
     const rect=canvas.getBoundingClientRect();
     pointer.set((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1);
     ray.setFromCamera(pointer,camera);
-    return ray.intersectObjects(pickables,false)[0]?.object.userData.bundleId??null;
+  }
+  function hit(event){
+    aim(event);
+    return ray.intersectObjects(pickables,false)[0]??null;
+  }
+  function hitId(event){return hit(event)?.object.userData.bundleId??null;}
+  function handAngle(event,origin){
+    aim(event);
+    if(!ray.ray.intersectPlane(grabPlane,grabPoint))return null;
+    return Math.atan2(grabPoint.x-origin.x,origin.y-grabPoint.y);
   }
   function draw(now){
     frame=0;
@@ -1602,25 +1617,26 @@ function initKeyring(RoundedBoxGeometry) {
     const dt=Math.min(.055,last?(now-last)/1000:.016);
     const amount=reduced.matches?1:1-Math.exp(-8*dt);
     last=painted=now;
-    const focus=charms.find(charm=>charm.id===active);
+    const held=grab?.moved?grab.charm:null;
+    const focus=held??charms.find(charm=>charm.id===active);
     if(reduced.matches){
       if(settleWithoutMotion){
-        for(const charm of charms)charm.angle=charm.speed=0;
-        for(let i=0;i<110;i++)stepPendulums(1/120,focus);
-        for(const charm of charms)charm.speed=0;
+        for(const charm of charms)if(charm!==held)charm.angle=charm.speed=charm.coast=0;
+        for(let i=0;i<110;i++)stepPendulums(1/120,focus,held);
+        for(const charm of charms)if(charm!==held)charm.speed=0;
         settleWithoutMotion=false;
       }
     }else{
       const iterations=Math.ceil(dt*120);
-      for(let i=0;i<iterations;i++)stepPendulums(dt/iterations,focus);
+      for(let i=0;i<iterations;i++)stepPendulums(dt/iterations,focus,held);
     }
     let moving=false;
     for(const charm of charms){
-      const target=Number(charm===focus);
+      const target=charm===held?.32:Number(charm===focus);
       charm.emphasis=THREE.MathUtils.lerp(charm.emphasis,target,amount);
       poseCharm(charm);
       if(!reduced.matches){
-        moving ||= Math.abs(charm.speed)>.004
+        moving ||= (charm!==held&&Math.abs(charm.speed)>.004)
           ||Math.abs(charm.emphasis-target)>.004||(!focus&&Math.abs(charm.angle)>.003);
       }
     }
@@ -1643,15 +1659,68 @@ function initKeyring(RoundedBoxGeometry) {
 
   canvas.style.cursor='default';
   function followPointer(event){
-    if(event.pointerType!=='touch')select(hit(event));
+    if(event.pointerType!=='touch')select(hitId(event));
   }
   canvas.addEventListener('pointerenter',followPointer);
-  canvas.addEventListener('pointermove',followPointer);
-  canvas.addEventListener('pointerleave',()=>select(null));
-  canvas.addEventListener('click',event=>{
-    const id=hit(event);
-    select(event.pointerType==='touch'&&active===id?null:id);
+  canvas.addEventListener('pointerleave',()=>{if(!grab)select(null);});
+  canvas.addEventListener('pointerdown',event=>{
+    if(grab||event.button!==0)return;
+    const picked=hit(event);
+    if(!picked)return;
+    const charm=charms.find(item=>item.id===picked.object.userData.bundleId);
+    const origin=charm.hinge.clone();
+    grabPlane.constant=-picked.point.z;
+    const angle=handAngle(event,origin);
+    if(angle===null)return;
+    grab={
+      charm,origin,angle,initialAngle:charm.angle,
+      id:event.pointerId,x:event.clientX,y:event.clientY,time:event.timeStamp,moved:false,
+      prior:active,
+    };
+    select(charm.id);
+    canvas.setPointerCapture(event.pointerId);
   });
+  canvas.addEventListener('pointermove',event=>{
+    if(!grab){followPointer(event);return;}
+    if(event.pointerId!==grab.id)return;
+    if(!grab.moved&&Math.hypot(event.clientX-grab.x,event.clientY-grab.y)<5)return;
+    const pointerAngle=handAngle(event,grab.origin);
+    if(pointerAngle===null)return;
+    grab.moved=true;
+    const {charm}=grab;
+    const difference=pointerAngle-grab.angle;
+    const desired=grab.initialAngle+Math.atan2(Math.sin(difference),Math.cos(difference));
+    const next=THREE.MathUtils.clamp(desired,-charm.grabLimit,charm.grabLimit);
+    const elapsed=Math.max(.012,(event.timeStamp-grab.time)/1000);
+    const velocity=THREE.MathUtils.clamp((next-charm.angle)/elapsed,-4.8,4.8);
+    charm.angle=next;
+    charm.speed=THREE.MathUtils.lerp(charm.speed,velocity,.64);
+    grab.time=event.timeStamp;
+    poseCharm(charm);
+    settleWithoutMotion=true;
+    canvas.style.cursor='grabbing';
+    requestRender();
+  });
+  function drop(event){
+    if(!grab||event.pointerId!==grab.id)return;
+    const {charm,moved,time,prior,id}=grab;
+    grab=null;
+    canvas.style.cursor=active?'grab':'default';
+    if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);
+    const released=event.type==='pointerup';
+    if(moved){
+      const delay=Math.max(0,(event.timeStamp-time)/1000);
+      charm.speed=released&&!reduced.matches?charm.speed*Math.exp(-14*delay):0;
+      charm.coast=reduced.matches?0:1;
+      settleWithoutMotion=true;
+    }
+    const next=released&&event.pointerType!=='touch'?hitId(event):null;
+    select(released&&!moved&&event.pointerType==='touch'&&prior!==charm.id?charm.id:next);
+    requestRender();
+  }
+  canvas.addEventListener('pointerup',drop);
+  canvas.addEventListener('pointercancel',drop);
+  canvas.addEventListener('lostpointercapture',drop);
 
   const observer=new ResizeObserver(resize);
   observer.observe(stage);
