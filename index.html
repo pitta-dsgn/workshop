@@ -16,7 +16,7 @@ header strong{letter-spacing:.05em}.charms{display:flex;gap:8px;align-items:cent
 @media(max-width:420px){main{padding:12px}.stage{min-height:415px}.stage-top .chip{font-size:10px;padding:7px 8px}.btn{padding:8px 10px}}
 .field[hidden]{display:none}
 @media(max-width:480px){header{flex-wrap:wrap;gap:8px}.charms{margin-right:0;flex-wrap:wrap}.charms a{padding:7px 8px}#workshop-number{display:none}}
-.bundle-charms{display:grid;gap:8px}.bundle-charms .btn{text-align:left}.bundle-charms .is-current{background:#242824;color:#fff;border-color:#242824}.keyring-preview,.bundle-stage,.bundle-stage .stage-msg{background:#fff}.bundle-stage{border-color:#e8e8e8}.bundle-stage canvas{touch-action:none}
+.bundle-charms{display:grid;gap:8px}.bundle-charms .btn{text-align:left}.bundle-charms .is-current{background:#242824;color:#fff;border-color:#242824}.keyring-preview,.bundle-stage,.bundle-stage .stage-msg{background:#fff}.keyring-preview{min-height:100vh}.bundle-stage{border-color:#e8e8e8}.bundle-stage canvas{touch-action:pan-y}.bundle-stage .stage-foot>span:last-child{display:none}
 @media(max-width:800px){.bundle-charms{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
@@ -67,7 +67,7 @@ if(keyringView){
   $('workshop-number').textContent='3D / В СБОРЕ';
   $('charm-number').textContent='6 подвесок';
   $('charm-title').textContent='Брелок в сборе';
-  document.querySelector('.intro .chip').lastChild.textContent=' Модель v05';
+  document.querySelector('.intro .chip').lastChild.textContent=' Модель v06';
   $('charm-description').textContent='Шесть подвесок на одном кольце';
   document.querySelector('.eyebrow').textContent='БРЕЛОКИ';
   document.body.classList.add('keyring-preview');
@@ -1401,7 +1401,7 @@ function initKeyring(RoundedBoxGeometry) {
       mesh.userData.bundleId=id;
       pickables.push(mesh);
     });
-    return {id,label,pivot,anchor,angles,center};
+    return {id,label,pivot,anchor,center};
   }
   const v=(x,y,z)=>new THREE.Vector3(x,y,z);
   const sber=mount('sber','Сбер',createBundleAcrylic(false),point(184,115,.055),
@@ -1426,8 +1426,11 @@ function initKeyring(RoundedBoxGeometry) {
 
   const linkMesh=new THREE.TorusGeometry(1,.24,10,26);
   const yAxis=v(0,1,0),linkDirection=v(0,0,0),spin=new THREE.Quaternion();
-  function chain(charm,hinge,count,width,depth,twist) {
+  function chain(charm,hinge,count,width,depth,twist,bow=0) {
     charm.hinge=hinge;
+    charm.bow=bow;
+    const curve=new THREE.QuadraticBezierCurve3(hinge,v(0,0,0),charm.pivot.position);
+    curve.arcLengthDivisions=24;
     const links=Array.from({length:count},()=>{
       const link=new THREE.Mesh(linkMesh,metal);
       assembly.add(link);
@@ -1435,11 +1438,14 @@ function initKeyring(RoundedBoxGeometry) {
     });
     return ()=>{
       const end=charm.pivot.position;
-      linkDirection.subVectors(end,hinge).normalize();
+      curve.v1.lerpVectors(hinge,end,.5);
+      curve.v1.x+=charm.bow;
+      curve.updateArcLengths();
       const pitch=charm.chainLength/links.length;
       for(let i=0;i<links.length;i++){
-        const link=links[i];
-        link.position.lerpVectors(hinge,end,(i+.5)/links.length);
+        const link=links[i],along=(i+.5)/links.length;
+        curve.getPointAt(along,link.position);
+        curve.getTangentAt(along,linkDirection);
         link.scale.set(width,pitch*.68,depth);
         spin.setFromAxisAngle(yAxis,twist+i*Math.PI*.51);
         link.quaternion.setFromUnitVectors(yAxis,linkDirection).multiply(spin);
@@ -1451,8 +1457,8 @@ function initKeyring(RoundedBoxGeometry) {
     chain(april,point(212,156,.025),1,.095,.102,1.08),
     chain(hmiCharm,point(300,115,.025),2,.102,.105,.32),
     chain(trophy,point(280,153,.025),2,.088,.093,.25),
-    chain(kartCharm,point(233,165,.025),5,.091,.100,.30),
-    chain(starCharm,point(259,166,-.04),18,.075,.082,.79),
+    chain(kartCharm,point(233,165,.025),5,.091,.100,.30,-.14),
+    chain(starCharm,point(259,166,-.04),18,.075,.082,.79,.27),
   ];
 
   // Each chain has a fixed hinge on the ring and keeps its length as it swings.
@@ -1463,10 +1469,8 @@ function initKeyring(RoundedBoxGeometry) {
     charm.length=charm.arm.length();
     charm.chainVector=charm.anchor.clone().sub(charm.hinge);
     charm.chainLength=charm.chainVector.length();
-    charm.angle=(index%2?1:-1)*.040;
+    charm.angle=(index%2?1:-1)*.024;
     charm.speed=0;
-    charm.twist=0;
-    charm.twistSpeed=0;
     charm.emphasis=0;
     charm.weight=charm.arm.clone();
     charm.torque=0;
@@ -1490,40 +1494,35 @@ function initKeyring(RoundedBoxGeometry) {
         const dy=b.hinge.y+b.weight.y-a.hinge.y-a.weight.y;
         const dz=(b.hinge.z+b.weight.z-a.hinge.z-a.weight.z)*.36;
         const distance=Math.hypot(dx,dy,dz);
-        const overlap=reach[a.id]+reach[b.id]+(direct?.83:.035)-distance;
+        const overlap=reach[a.id]+reach[b.id]+(direct?.74:.035)-distance;
         if(overlap<=0||distance<.001)continue;
-        const pressure=(direct?24:11)*overlap/distance;
+        const pressure=(direct?10.5:5.5)*overlap/distance;
         addTorque(a,-dx*pressure,-dy*pressure,focus);
         addTorque(b,dx*pressure,dy*pressure,focus);
       }
     }
     for(const charm of charms){
-      const stiffness=19+9/Math.max(.7,charm.length);
-      const damping=focus?7.8:4.7;
+      const stiffness=11.5+3.8/Math.max(.76,charm.length);
+      const damping=focus?7.8:7.25;
       const restoring=-stiffness*Math.sin(charm.angle);
       charm.speed+=(restoring+charm.torque-damping*charm.speed)*dt;
       charm.angle+=charm.speed*dt;
-      const limit=Math.min(.38,.57/charm.length);
+      const limit=Math.min(.24,.39/charm.length);
       if(Math.abs(charm.angle)>limit){
         charm.angle=Math.sign(charm.angle)*limit;
         charm.speed=0;
       }
-      charm.twistSpeed+=(charm.speed*3.1-20*charm.twist-5.8*charm.twistSpeed)*dt;
-      charm.twist+=charm.twistSpeed*dt;
     }
   }
 
   function poseCharm(charm){
-    const lift=charm.emphasis*.28;
+    const lift=charm.emphasis*.16;
     chainEnd.copy(charm.chainVector).applyAxisAngle(forward,charm.angle);
     depthDirection.copy(forward).addScaledVector(chainEnd,-chainEnd.z/(charm.chainLength**2)).normalize();
     chainEnd.multiplyScalar(Math.cos(lift)).addScaledVector(depthDirection,charm.chainLength*Math.sin(lift));
-    charm.pivot.position.copy(charm.hinge).add(chainEnd);
-    charm.pivot.rotation.set(
-      charm.angles[0]-charm.emphasis*.078,
-      charm.angles[1]+charm.twist+.135*charm.emphasis,
-      charm.angles[2]+.82*charm.angle-.025*charm.speed,
-    );
+    // Reserve the extra length of the bowed path in the two long chains.
+    const slack=2*charm.bow**2/(3*charm.chainLength);
+    charm.pivot.position.copy(charm.hinge).add(chainEnd.setLength(charm.chainLength-slack));
   }
 
   let renderer,environment,software=false;
@@ -1567,13 +1566,11 @@ function initKeyring(RoundedBoxGeometry) {
     button.addEventListener('blur',()=>select(null));
     button.addEventListener('click',()=>select(charm.id));
   }
-  $('hang').textContent='Сбросить вид';
-  $('hang').removeAttribute('aria-pressed');
+  $('hang').hidden=true;
   $('inspect').hidden=true;
   $('hint').textContent='Наведи или нажми на подвеску';
 
-  let active=null,frame=0,last=0,painted=0,drag=null,hoverTimer=0;
-  let yaw=0,pitch=0,targetYaw=0,targetPitch=0;
+  let active=null,frame=0,last=0,painted=0;
   let settleWithoutMotion=true;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();
@@ -1581,60 +1578,44 @@ function initKeyring(RoundedBoxGeometry) {
     if(!frame&&!document.hidden)frame=requestAnimationFrame(draw);
   }
   function select(id){
-    clearTimeout(hoverTimer);
-    hoverTimer=0;
     if(id===active)return;
     active=id;
     settleWithoutMotion=true;
-    canvas.style.cursor=id?'pointer':'grab';
+    canvas.style.cursor=id?'pointer':'default';
     for(const charm of charms)charm.button.classList.toggle('is-current',charm.id===id);
     requestRender();
   }
-  function hit(event,preferActive=false){
+  function hit(event){
     const rect=canvas.getBoundingClientRect();
     pointer.set((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1);
     ray.setFromCamera(pointer,camera);
-    const hits=ray.intersectObjects(pickables,false);
-    if(preferActive&&active&&hits.some(({object})=>object.userData.bundleId===active))return active;
-    return hits[0]?.object.userData.bundleId??null;
-  }
-  function trackHover(event){
-    const id=hit(event,true);
-    clearTimeout(hoverTimer);
-    hoverTimer=0;
-    if(id===active)return;
-    if(!active){select(id);return;}
-    const position={clientX:event.clientX,clientY:event.clientY};
-    hoverTimer=setTimeout(()=>select(hit(position,true)),id?100:170);
+    return ray.intersectObjects(pickables,false)[0]?.object.userData.bundleId??null;
   }
   function draw(now){
     frame=0;
     if(software&&now-painted<35){requestRender();return;}
     const dt=Math.min(.055,last?(now-last)/1000:.016);
-    const amount=reduced.matches?1:1-Math.exp(-11*dt);
+    const amount=reduced.matches?1:1-Math.exp(-8*dt);
     last=painted=now;
-    yaw=THREE.MathUtils.lerp(yaw,targetYaw,amount);
-    pitch=THREE.MathUtils.lerp(pitch,targetPitch,amount);
-    assembly.rotation.set(pitch,yaw,0);
     const focus=charms.find(charm=>charm.id===active);
     if(reduced.matches){
       if(settleWithoutMotion){
-        for(const charm of charms)charm.angle=charm.speed=charm.twist=charm.twistSpeed=0;
+        for(const charm of charms)charm.angle=charm.speed=0;
         for(let i=0;i<110;i++)stepPendulums(1/120,focus);
-        for(const charm of charms)charm.speed=charm.twist=charm.twistSpeed=0;
+        for(const charm of charms)charm.speed=0;
         settleWithoutMotion=false;
       }
     }else{
       const iterations=Math.ceil(dt*120);
       for(let i=0;i<iterations;i++)stepPendulums(dt/iterations,focus);
     }
-    let moving=Math.abs(yaw-targetYaw)+Math.abs(pitch-targetPitch)>.001;
+    let moving=false;
     for(const charm of charms){
       const target=Number(charm===focus);
       charm.emphasis=THREE.MathUtils.lerp(charm.emphasis,target,amount);
       poseCharm(charm);
       if(!reduced.matches){
-        moving ||= Math.abs(charm.speed)>.006||Math.abs(charm.twistSpeed)>.006
+        moving ||= Math.abs(charm.speed)>.004
           ||Math.abs(charm.emphasis-target)>.004||(!focus&&Math.abs(charm.angle)>.003);
       }
     }
@@ -1655,34 +1636,16 @@ function initKeyring(RoundedBoxGeometry) {
     requestRender();
   }
 
-  canvas.addEventListener('pointerdown',event=>{
-    if(event.button!==0)return;
-    drag={x:event.clientX,y:event.clientY,moved:false};
-    canvas.setPointerCapture(event.pointerId);
-  });
-  canvas.addEventListener('pointermove',event=>{
-    if(!drag){if(event.pointerType!=='touch')trackHover(event);return;}
-    const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
-    if(!drag.moved&&Math.hypot(dx,dy)<5)return;
-    drag={x:event.clientX,y:event.clientY,moved:true};
-    select(null);
-    targetYaw+=dx*.009;
-    targetPitch=THREE.MathUtils.clamp(targetPitch+dy*.008,-.70,.70);
-    requestRender();
-  });
-  canvas.addEventListener('pointerup',event=>{
-    if(drag&&!drag.moved){
-      const id=hit(event);
-      select(event.pointerType==='touch'&&active===id?null:id);
-    }
-    drag=null;
-  });
-  canvas.addEventListener('pointercancel',()=>{drag=null;select(null);});
-  canvas.addEventListener('pointerleave',()=>{if(!drag)select(null);});
-  $('hang').addEventListener('click',()=>{
-    targetYaw=targetPitch=0;
-    select(null);
-    requestRender();
+  canvas.style.cursor='default';
+  function followPointer(event){
+    if(event.pointerType!=='touch')select(hit(event));
+  }
+  canvas.addEventListener('pointerenter',followPointer);
+  canvas.addEventListener('pointermove',followPointer);
+  canvas.addEventListener('pointerleave',()=>select(null));
+  canvas.addEventListener('click',event=>{
+    const id=hit(event);
+    select(event.pointerType==='touch'&&active===id?null:id);
   });
 
   const observer=new ResizeObserver(resize);
@@ -1693,7 +1656,6 @@ function initKeyring(RoundedBoxGeometry) {
     if(!document.hidden){last=0;requestRender();}
   });
   window.addEventListener('pagehide',()=>{
-    clearTimeout(hoverTimer);
     cancelAnimationFrame(frame);
     observer.disconnect();
     renderer.dispose();
