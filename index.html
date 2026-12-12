@@ -15,7 +15,7 @@ header strong{letter-spacing:.05em}.charms{display:flex;gap:8px;align-items:cent
 @media(max-width:800px){header{padding:18px 20px}main{padding:20px}.layout{grid-template-columns:1fr}.stage{min-height:490px}.panel{display:grid;grid-template-columns:1fr 1fr;gap:20px}.panel>div:first-child,.panel .line,.panel .meta,.panel .reset{grid-column:1/-1}h1{font-size:38px}.intro{align-items:start;flex-direction:column;gap:0}.stage-foot{left:12px;right:12px}.stage-top{left:12px;right:12px}.stage-foot>span:last-child{display:none}}
 @media(max-width:420px){main{padding:12px}.stage{min-height:415px}.stage-top .chip{font-size:10px;padding:7px 8px}.btn{padding:8px 10px}}
 .field[hidden]{display:none}
-@media(max-width:480px){header{flex-wrap:wrap;gap:8px}.charms{margin-right:0}.charms a{padding:7px 8px}#workshop-number{display:none}}
+@media(max-width:480px){header{flex-wrap:wrap;gap:8px}.charms{margin-right:0;flex-wrap:wrap}.charms a{padding:7px 8px}#workshop-number{display:none}}
 .bundle-charms{display:grid;gap:8px}.bundle-charms .btn{text-align:left}.bundle-charms .is-current{background:#242824;color:#fff;border-color:#242824}.bundle-stage canvas{touch-action:none}
 @media(max-width:800px){.bundle-charms{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
@@ -67,7 +67,7 @@ if(keyringView){
   $('workshop-number').textContent='3D / В СБОРЕ';
   $('charm-number').textContent='6 подвесок';
   $('charm-title').textContent='Брелок в сборе';
-  document.querySelector('.intro .chip').lastChild.textContent=' Модель v02';
+  document.querySelector('.intro .chip').lastChild.textContent=' Модель v03';
   $('charm-description').textContent='Шесть подвесок на одном кольце';
   document.querySelector('.eyebrow').textContent='БРЕЛОКИ';
   stage.classList.add('bundle-stage');
@@ -1562,8 +1562,8 @@ function initKeyring(RoundedBoxGeometry) {
   function resize(){
     const w=stage.clientWidth,h=stage.clientHeight;
     camera.aspect=w/h;
-    camera.position.set(.13,-.18,Math.max(11.9,10.45/camera.aspect));
-    camera.lookAt(.13,-.18,0);
+    camera.position.set(.13,-.22,Math.max(13.0,10.75/camera.aspect));
+    camera.lookAt(.13,-.22,0);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld(true);
     renderer.setSize(w,h,false);
