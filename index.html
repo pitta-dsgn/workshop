@@ -60,6 +60,7 @@ if (trophy) {
   document.querySelector('.eyebrow').textContent = 'БРЕЛОКИ';
   $('workshop-number').textContent = '3D / 03';
   $('charm-number').textContent = '03 / 06';
+  document.querySelector('.intro .chip').lastChild.textContent = ' Модель v02';
   $('sber-link').removeAttribute('aria-current');
   $('trophy-link').setAttribute('aria-current','page');
   stage.setAttribute('aria-label','Интерактивная 3D-модель кубка Т-Банка');
@@ -203,20 +204,33 @@ function createTrophy(THREE, SVGLoader, silver, recess, recessWall) {
   const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
   const shield = new THREE.Shape();
-  shield.moveTo(-.67,1.19);
-  shield.bezierCurveTo(-.81,1.16,-.82,1.05,-.8,.89);
-  shield.bezierCurveTo(-.77,.57,-.72,.35,-.61,.14);
-  shield.bezierCurveTo(-.48,-.10,-.27,-.27,-.15,-.43);
-  shield.quadraticCurveTo(0,-.55,.15,-.43);
-  shield.bezierCurveTo(.27,-.27,.48,-.10,.61,.14);
-  shield.bezierCurveTo(.72,.35,.77,.57,.8,.89);
-  shield.bezierCurveTo(.82,1.05,.81,1.16,.67,1.19);
-  shield.quadraticCurveTo(0,1.26,-.67,1.19);
+  shield.moveTo(-.65,1.185);
+  shield.bezierCurveTo(-.78,1.173,-.83,1.08,-.817,.925);
+  shield.bezierCurveTo(-.815,.58,-.762,.35,-.625,.13);
+  shield.bezierCurveTo(-.49,-.09,-.265,-.245,-.177,-.443);
+  shield.quadraticCurveTo(-.15,-.505,-.15,-.574);
+  shield.lineTo(.15,-.574);
+  shield.quadraticCurveTo(.15,-.505,.177,-.443);
+  shield.bezierCurveTo(.265,-.245,.49,-.09,.625,.13);
+  shield.bezierCurveTo(.762,.35,.815,.58,.817,.925);
+  shield.bezierCurveTo(.83,1.08,.78,1.173,.65,1.185);
+  shield.quadraticCurveTo(0,1.251,-.65,1.185);
   shield.closePath();
-  const outline = shield.getSpacedPoints(104).slice(0,-1);
+  const outline = shield.getSpacedPoints(128).slice(0,-1);
   const middleY = .39;
-  const inner = outline.map(p => new THREE.Vector2(p.x*.87, middleY+(p.y-middleY)*.89));
-  const frontZ = (x,y) => .326-.150*x*x-.085*(y-.40)**2;
+  const inner = outline.map(p => new THREE.Vector2(p.x*.81, middleY+(p.y-middleY)*.89));
+
+  // The face curves out across the shoulders and narrows in depth towards the stem.
+  function frontZ(x,y) {
+    const neckFade=THREE.MathUtils.smoothstep(y,-.575,.28);
+    return .132 + neckFade*(.365 - .315*x*x - .067*(y-.52)**2);
+  }
+  function faceNormal(x,y,side) {
+    const step=.001;
+    const dx=(frontZ(x+step,y)-frontZ(x-step,y))/(2*step);
+    const dy=(frontZ(x,y+step)-frontZ(x,y-step))/(2*step);
+    return v3(-dx,-dy,side).normalize();
+  }
   const svg = '<svg xmlns="http://www.w3.org/2000/svg"><path d="'+trophyLogo.d+'" /></svg>';
   const svgPath = new SVGLoader().parse(svg).paths[0];
   const letter = SVGLoader.createShapes(svgPath)[0].getPoints(10).map(p=>{
@@ -224,7 +238,7 @@ function createTrophy(THREE, SVGLoader, silver, recess, recessWall) {
     return new THREE.Vector2((p.x-trophyLogo.w/2)*scale, .48+(trophyLogo.h/2-p.y)*scale);
   });
   if(letter[0].distanceTo(letter.at(-1))<.00001) letter.pop();
-  const innerLetter = letter.map(p=>new THREE.Vector2(p.x*.953,.48+(p.y-.48)*.953));
+  const innerLetter = letter.map(p=>new THREE.Vector2(p.x*.932,.48+(p.y-.48)*.932));
 
   function addMesh(geometry,material,name) {
     const mesh=new THREE.Mesh(geometry,material);
@@ -256,7 +270,7 @@ function createTrophy(THREE, SVGLoader, silver, recess, recessWall) {
       const cross=(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
       for(const p of (cross*side>0?[a,b,c]:[a,c,b])){
         positions.push(p.x,p.y,z(p.x,p.y));
-        const normal=v3(.300*p.x,.170*(p.y-.40),side).normalize();
+        const normal=faceNormal(p.x,p.y,side);
         normals.push(normal.x,normal.y,normal.z);
       }
     }
@@ -267,44 +281,58 @@ function createTrophy(THREE, SVGLoader, silver, recess, recessWall) {
     return addMesh(geo,material,name);
   }
 
-  // Rounded shoulders connect the sculpted faces around the shield's edge.
-  const bowlRings=Array.from({length:25},(_,i)=>{
-    const angle=Math.PI*i/24;
+  // Continue the face tangent into each shoulder so the edge reads as one surface.
+  const bandSteps=32;
+  const bowlRings=Array.from({length:bandSteps+1},(_,i)=>{
+    const angle=Math.PI*i/bandSteps;
+    const expansion=Math.sin(angle);
     return outline.map((p,j)=>{
-      const x=THREE.MathUtils.lerp(inner[j].x,p.x,Math.sin(angle));
-      const y=THREE.MathUtils.lerp(inner[j].y,p.y,Math.sin(angle));
-      return v3(x,y,frontZ(inner[j].x,inner[j].y)*Math.cos(angle));
+      const x=THREE.MathUtils.lerp(inner[j].x,p.x,expansion);
+      const y=THREE.MathUtils.lerp(inner[j].y,p.y,expansion);
+      return v3(x,y,frontZ(x,y)*Math.cos(angle));
     });
   });
   const shell=loft(bowlRings,silver,'Rounded shield bowl');
-  // The loft traverses the outline counterclockwise, from the front to the back.
-  // Align its normals to the cap and the exterior regardless of contour direction.
   orientRings(shell.geometry,(p)=>v3(p.x,p.y-middleY,p.z*2));
+  const edgeNormals=shell.geometry.getAttribute('normal');
+  for(let j=0;j<inner.length;j++){
+    for(const side of [1,-1]){
+      const normal=faceNormal(inner[j].x,inner[j].y,side);
+      const offset=side===1?0:bandSteps*inner.length;
+      edgeNormals.setXYZ(offset+j,normal.x,normal.y,normal.z);
+    }
+  }
+  edgeNormals.needsUpdate=true;
 
   cap(inner,[letter],frontZ,1,silver,'Front with engraved opening');
   cap(inner,[],(x,y)=>-frontZ(x,y),-1,silver,'Rounded back');
-  const engravedEdge=loft([
-    letter.map(p=>v3(p.x,p.y,frontZ(p.x,p.y))),
-    innerLetter.map(p=>v3(p.x,p.y,frontZ(p.x,p.y)-.016)),
-    innerLetter.map(p=>v3(p.x,p.y,frontZ(p.x,p.y)-.070)),
-  ],recessWall,'Bevel and sidewalls of the letter');
-  orientRings(engravedEdge.geometry,p=>v3(-p.x,.48-p.y,.18));
-  cap(innerLetter,[],(x,y)=>frontZ(x,y)-.070,1,recess,'Recessed silver floor of T');
+  const bevelTop=letter.map(p=>v3(p.x,p.y,frontZ(p.x,p.y)));
+  const bevelBottom=innerLetter.map(p=>v3(p.x,p.y,frontZ(p.x,p.y)-.022));
+  const recessBottom=innerLetter.map(p=>v3(p.x,p.y,frontZ(p.x,p.y)-.078));
+  const engravingBevel=loft([bevelTop,bevelBottom],silver,'Rounded edges of engraved T');
+  const engravedEdge=loft([bevelBottom,recessBottom],recessWall,'Inside walls of engraved T');
+  for(const edge of [engravingBevel,engravedEdge]){
+    orientRings(edge.geometry,p=>v3(-p.x,.48-p.y,.18));
+  }
+  cap(innerLetter,[],(x,y)=>frontZ(x,y)-.078,1,recess,'Recessed silver floor of T');
 
   for(const direction of [-1,1]){
     const bezier=new THREE.CubicBezierCurve3(
-      v3(direction*.75,.99,.025),v3(direction*1.35,1.30,-.025),
-      v3(direction*1.24,.31,.013),v3(direction*.52,.06,.025));
-    addMesh(new THREE.TubeGeometry(bezier,36,.068,12,false),silver,'Rounded handle');
+      v3(direction*.735,.965,-.005),v3(direction*1.35,1.26,-.016),
+      v3(direction*1.22,.296,.015),v3(direction*.544,.060,.018));
+    addMesh(new THREE.TubeGeometry(bezier,48,.087,16,false),silver,'Rounded handle');
   }
   const footProfile=[
-    [0,-1.34],[.32,-1.34],[.392,-1.33],[.426,-1.305],[.443,-1.275],[.443,-1.225],
-    [.425,-1.195],[.395,-1.175],[.375,-1.143],[.343,-1.114],[.305,-1.098],
-    [.266,-1.063],[.224,-1.015],[.187,-.952],[.159,-.872],[.143,-.796],
-    [.143,-.715],[.154,-.666],[.172,-.640],[.182,-.612],[.177,-.582],
-    [.153,-.561],[.140,-.542],[.143,-.485],[0,-.482]
+    [0,-1.420],[.320,-1.420],[.394,-1.413],[.439,-1.397],[.460,-1.375],
+    [.470,-1.347],[.471,-1.269],[.467,-1.238],[.449,-1.213],[.422,-1.198],
+    [.398,-1.192],[.385,-1.172],[.362,-1.150],[.328,-1.133],
+    [.290,-1.107],[.250,-1.071],[.215,-1.022],[.186,-.964],[.164,-.905],
+    [.150,-.836],[.147,-.766],[.149,-.706],[.156,-.666],[.172,-.640],
+    [.186,-.619],[.190,-.593],[.180,-.573],[.156,-.559],[.147,-.540],
+    [.147,-.505],[0,-.505]
   ];
-  addMesh(new THREE.LatheGeometry(footProfile.map(([r,y])=>new THREE.Vector2(r,y)),56),silver,'Turned stem and foot');
+  addMesh(new THREE.LatheGeometry(footProfile.map(([r,y])=>new THREE.Vector2(r,y)),72),silver,'Turned stem and thicker foot');
+
   function ring(radius,tube,name){
     const mesh=new THREE.Mesh(new THREE.TorusGeometry(radius,tube,14,54),silver);
     mesh.name=name;
@@ -364,9 +392,11 @@ function createTrophyCanvas(THREE, stage, scene, camera) {
       const geometry=mesh.geometry, normals=geometry.attributes.normal, locations=geometry.attributes.position;
       const indices=geometry.index?.array;
       normalMatrix.getNormalMatrix(mesh.matrixWorld);
-      const points=new Float32Array(locations.count*6);
-      for(let i=0,j=0;i<locations.count;i++,j+=6){
-        pos.fromBufferAttribute(locations,i).applyMatrix4(mesh.matrixWorld).project(camera);
+      const points=new Float32Array(locations.count*9);
+      for(let i=0,j=0;i<locations.count;i++,j+=9){
+        pos.fromBufferAttribute(locations,i);
+        points[j+6]=pos.x;points[j+7]=pos.y;points[j+8]=pos.z;
+        pos.applyMatrix4(mesh.matrixWorld).project(camera);
         normal.fromBufferAttribute(normals,i).applyMatrix3(normalMatrix).normalize();
         points[j]=(pos.x+1)*width*.5;points[j+1]=(1-pos.y)*height*.5;points[j+2]=pos.z;
         points[j+3]=normal.x;points[j+4]=normal.y;points[j+5]=normal.z;
@@ -374,7 +404,7 @@ function createTrophyCanvas(THREE, stage, scene, camera) {
       const shade=mesh.material.userData.silverShade??1;
       const count=indices?.length??locations.count;
       for(let i=0;i<count;i+=3){
-        const a=6*(indices?indices[i]:i),b=6*(indices?indices[i+1]:i+1),c=6*(indices?indices[i+2]:i+2);
+        const a=9*(indices?indices[i]:i),b=9*(indices?indices[i+1]:i+1),c=9*(indices?indices[i+2]:i+2);
         drawTriangle(points,a,b,c,shade);
       }
     });
@@ -404,8 +434,11 @@ function createTrophyCanvas(THREE, stage, scene, camera) {
         const strip=Math.exp(-((rx-.64)**2/(.018+roughness*.17)+(ry-.07)**2/.72));
         const bounce=Math.exp(-((ry+.76)**2/.16))*26;
         const shadeBand=Math.exp(-((rx+.65)**2/.13))*23;
-        const grain=(((x*13+y*71)^(y*5+x*101))&15)-7.5;
-        const value=(116+key*90+strip*76+bounce-shadeBand+(1-nz)*12+grain*.39)*shade;
+        const gx=Math.floor(205*(u*p[a+6]+v*p[b+6]+w*p[c+6]));
+        const gy=Math.floor(245*(u*p[a+7]+v*p[b+7]+w*p[c+7]));
+        const gz=Math.floor(205*(u*p[a+8]+v*p[b+8]+w*p[c+8]));
+        const grain=(((Math.imul(gx,73856093)^Math.imul(gy,19349663)^Math.imul(gz,83492791))>>>8)&31)-15.5;
+        const value=(111+key*103+strip*62+bounce-shadeBand+(1-nz)*10+grain*.52)*shade;
         const j=pixel*4;
         data[j]=value*tint[0]+4;data[j+1]=value*tint[1]+3;data[j+2]=value*tint[2]+1;
       }
@@ -415,22 +448,47 @@ function createTrophyCanvas(THREE, stage, scene, camera) {
 }
 
 function initTrophy(){
-  const silverColor='#c7c7c5',defaultRoughness=.31;
+  const silverColor='#afaeac',defaultRoughness=.39;
   $('color').value=silverColor;$('rough').value=defaultRoughness;
-  $('roughVal').textContent='31%';
+  $('roughVal').textContent=Math.round(defaultRoughness*100)+'%';
   $('transmission').closest('.field').hidden=true;
   $('depth').closest('.field').hidden=true;
   const scene=new THREE.Scene();
   scene.background=new THREE.Color('#f1f3ec');
   const camera=new THREE.PerspectiveCamera(33,1,.1,45);
   camera.position.set(0,.15,8.0);camera.lookAt(0,.15,0);camera.updateMatrixWorld(true);
-  const silver=new THREE.MeshPhysicalMaterial({color:silverColor,metalness:1,roughness:defaultRoughness,side:THREE.DoubleSide,clearcoat:.13,clearcoatRoughness:.35});
+  const silver=new THREE.MeshPhysicalMaterial({color:silverColor,metalness:1,roughness:defaultRoughness,side:THREE.DoubleSide,clearcoat:.07,clearcoatRoughness:.44});
   const recess=silver.clone();
-  recess.color.multiplyScalar(.78);
-  recess.userData.silverShade=.82;
+  recess.color.multiplyScalar(.87);
+  recess.userData.silverShade=.87;
   const recessWall=silver.clone();
   recessWall.color.multiplyScalar(.66);
   recessWall.userData.silverShade=.72;
+
+  function satinTexture(material){
+    material.onBeforeCompile=shader=>{
+      shader.vertexShader=shader.vertexShader
+        .replace('#include <common>','#include <common>\nvarying vec3 vSatinPosition;')
+        .replace('#include <begin_vertex>','#include <begin_vertex>\nvSatinPosition = position;');
+      shader.fragmentShader=shader.fragmentShader
+        .replace('#include <common>',`#include <common>
+varying vec3 vSatinPosition;
+float satinHash(vec3 p) {
+  return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
+}`)
+        .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+  vec3 satinCell = floor(vSatinPosition * vec3(198.0, 245.0, 198.0));
+  float satinGrain = satinHash(satinCell) - 0.5;
+  roughnessFactor = clamp(roughnessFactor + satinGrain * 0.13, 0.05, 0.97);`)
+        .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+  vec3 satinNormalCell = floor(vSatinPosition * vec3(198.0, 245.0, 198.0));
+  float satinNormalGrain = satinHash(satinNormalCell) - 0.5;
+  float satinSide = satinHash(satinNormalCell + vec3(9.0, 3.0, 5.0)) - 0.5;
+  normal = normalize(normal + vec3(satinNormalGrain, satinSide, 0.0) * 0.036);`);
+    };
+    material.customProgramCacheKey=()=> 'fine-satin-silver-02';
+  }
+  for(const material of [silver,recess,recessWall]) satinTexture(material);
 
   const model=createTrophy(THREE,SVGLoader,silver,recess,recessWall);
   const swing=new THREE.Group();
@@ -441,14 +499,14 @@ function initTrophy(){
     renderer=new THREE.WebGLRenderer({antialias:true});
     renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
     renderer.toneMapping=THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure=1.30;
+    renderer.toneMappingExposure=1.06;
     renderer.outputColorSpace=THREE.SRGBColorSpace;
     const pmrem=new THREE.PMREMGenerator(renderer),room=new RoomEnvironment();
     environment=pmrem.fromScene(room,.05);
     scene.environment=environment.texture;
-    scene.environmentIntensity=1.55;
+    scene.environmentIntensity=1.26;
     room.dispose();pmrem.dispose();
-    const key=new THREE.DirectionalLight(0xfffaf0,2.1);
+    const key=new THREE.DirectionalLight(0xfffaf0,1.6);
     key.position.set(-3,4,4);scene.add(key);
     const bounce=new THREE.DirectionalLight(0xffffff,.75);
     bounce.position.set(2,-2,3);scene.add(bounce);
@@ -467,7 +525,8 @@ function initTrophy(){
   const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
   const hitParts=model.body.children.filter(mesh=>mesh.isMesh);
   let frame=0,last=0;
-  let tint=[1,1,1],roughness=defaultRoughness;
+  const previewTint=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/175);
+  let tint=previewTint(silverColor),roughness=defaultRoughness;
   let lastScale=8.0,lastY=.15,lastShift=-1.46;
   function requestRender(){state.dirty=true;if(!frame&&!document.hidden)frame=requestAnimationFrame(draw);}
   function resize(){
@@ -527,13 +586,13 @@ function initTrophy(){
     roughness=Number($('rough').value);
     $('roughVal').textContent=Math.round(roughness*100)+'%';
     silver.color.set(hex);
-    recess.color.copy(silver.color).multiplyScalar(.78);
+    recess.color.copy(silver.color).multiplyScalar(.87);
     recessWall.color.copy(silver.color).multiplyScalar(.66);
     for(const material of [silver,recess,recessWall]){
       material.roughness=roughness;
       material.clearcoatRoughness=roughness;
     }
-    tint=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/199);
+    tint=previewTint(hex);
     requestRender();
   }
   $('color').addEventListener('input',updateMetal);
@@ -567,7 +626,7 @@ function initTrophy(){
     lastScale=ease(lastScale,scale);lastShift=ease(lastShift,shift);lastY=ease(lastY,pivotY);
     camera.position.z=lastScale;camera.updateMatrixWorld(true);
     swing.position.y=lastY;
-    swing.rotation.z=(hanging?-.16:-.10)+state.swing;
+    swing.rotation.z=(hanging?.19:.14)+state.swing;
     model.trophy.rotation.x=state.pitch;
     model.trophy.rotation.y=state.yaw;
     model.trophy.position.y=lastShift;
