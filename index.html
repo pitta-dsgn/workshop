@@ -67,7 +67,7 @@ if(keyringView){
   $('workshop-number').textContent='3D / В СБОРЕ';
   $('charm-number').textContent='6 подвесок';
   $('charm-title').textContent='Брелок в сборе';
-  document.querySelector('.intro .chip').lastChild.textContent=' Модель v06';
+  document.querySelector('.intro .chip').lastChild.textContent=' Модель v07';
   $('charm-description').textContent='Шесть подвесок на одном кольце';
   document.querySelector('.eyebrow').textContent='БРЕЛОКИ';
   document.body.classList.add('keyring-preview');
@@ -1469,6 +1469,8 @@ function initKeyring(RoundedBoxGeometry) {
     charm.length=charm.arm.length();
     charm.chainVector=charm.anchor.clone().sub(charm.hinge);
     charm.chainLength=charm.chainVector.length();
+    charm.ringHinge=charm.hinge.clone();
+    charm.travel=.48/(1+7*charm.chainLength**3);
     charm.angle=(index%2?1:-1)*.024;
     charm.speed=0;
     charm.emphasis=0;
@@ -1494,9 +1496,9 @@ function initKeyring(RoundedBoxGeometry) {
         const dy=b.hinge.y+b.weight.y-a.hinge.y-a.weight.y;
         const dz=(b.hinge.z+b.weight.z-a.hinge.z-a.weight.z)*.36;
         const distance=Math.hypot(dx,dy,dz);
-        const overlap=reach[a.id]+reach[b.id]+(direct?.74:.035)-distance;
+        const overlap=reach[a.id]+reach[b.id]+(direct?1.13:.08)-distance;
         if(overlap<=0||distance<.001)continue;
-        const pressure=(direct?10.5:5.5)*overlap/distance;
+        const pressure=(direct?30:8)*overlap/distance;
         addTorque(a,-dx*pressure,-dy*pressure,focus);
         addTorque(b,dx*pressure,dy*pressure,focus);
       }
@@ -1507,7 +1509,7 @@ function initKeyring(RoundedBoxGeometry) {
       const restoring=-stiffness*Math.sin(charm.angle);
       charm.speed+=(restoring+charm.torque-damping*charm.speed)*dt;
       charm.angle+=charm.speed*dt;
-      const limit=Math.min(.24,.39/charm.length);
+      const limit=Math.min(.44,.80/charm.length);
       if(Math.abs(charm.angle)>limit){
         charm.angle=Math.sign(charm.angle)*limit;
         charm.speed=0;
@@ -1516,7 +1518,10 @@ function initKeyring(RoundedBoxGeometry) {
   }
 
   function poseCharm(charm){
-    const lift=charm.emphasis*.16;
+    // Short attachments can slide a little around the ring as their neighbors move.
+    charm.hinge.copy(charm.ringHinge).sub(ringCenter)
+      .applyAxisAngle(forward,charm.angle*charm.travel).add(ringCenter);
+    const lift=charm.emphasis*.29;
     chainEnd.copy(charm.chainVector).applyAxisAngle(forward,charm.angle);
     depthDirection.copy(forward).addScaledVector(chainEnd,-chainEnd.z/(charm.chainLength**2)).normalize();
     chainEnd.multiplyScalar(Math.cos(lift)).addScaledVector(depthDirection,charm.chainLength*Math.sin(lift));
