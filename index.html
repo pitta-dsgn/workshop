@@ -60,6 +60,7 @@ if (star) {
   document.querySelector('.eyebrow').textContent = 'БРЕЛОКИ';
   $('workshop-number').textContent = '3D / 04';
   $('charm-number').textContent = '04 / 06';
+  document.querySelector('.intro .chip').lastChild.textContent = ' Модель v02';
   $('sber-link').removeAttribute('aria-current');
   $('star-link').setAttribute('aria-current','page');
   stage.setAttribute('aria-label','Интерактивная 3D-модель бирюзовой звезды');
@@ -382,10 +383,24 @@ function createStar(THREE, acrylic, metal) {
     geometry.attributes.normal.setXYZ(layers*contour.length+i,0,0,-1);
   }
 
-  const fastener=new THREE.Mesh(new THREE.CylinderGeometry(.026,.029,.39,20),metal);
-  fastener.name='Metal pin inside the upper point';
-  fastener.position.set(0,.965,0);
-  body.add(fastener);
+  const pinMaterial=metal.clone();
+  pinMaterial.color.set('#b2aead');
+  pinMaterial.roughness=.35;
+  pinMaterial.userData.embeddedPin=true;
+  const pinTip=new THREE.Vector3(.012,.769,.027);
+  const pinCurve=new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0,1.166,-.012),
+    new THREE.Vector3(.021,1.068,-.007),
+    new THREE.Vector3(.054,.905,.014),
+    new THREE.Vector3(.051,.801,.025),
+    pinTip,
+  ]);
+  const fastener=new THREE.Mesh(new THREE.TubeGeometry(pinCurve,36,.036,16,false),pinMaterial);
+  fastener.name='Slanted pin with a rounded hooked tip';
+  const roundedTip=new THREE.Mesh(new THREE.SphereGeometry(.036,20,12),pinMaterial);
+  roundedTip.position.copy(pinTip);
+  roundedTip.name='Rounded end of the embedded pin';
+  body.add(fastener,roundedTip);
 
   function loop(radius,tube,name,y,rotationY){
     const part=new THREE.Mesh(new THREE.TorusGeometry(radius,tube,14,52),metal);
@@ -413,7 +428,7 @@ function createTrophyCanvas(THREE, stage, scene, camera) {
   canvas.setAttribute('aria-label',star?'Интерактивная модель бирюзовой звезды':'Интерактивная модель серебряного кубка');
   const ctx=canvas.getContext('2d',{alpha:false});
   if(!ctx)throw new Error('Canvas 2D недоступен');
-  let pixels,zBuffer,width,height;
+  let pixels,zBuffer,pinCoverage,width,height;
   const pos=new THREE.Vector3(),normal=new THREE.Vector3(),normalMatrix=new THREE.Matrix3();
 
   function resize(w,h){
@@ -422,12 +437,14 @@ function createTrophyCanvas(THREE, stage, scene, camera) {
     canvas.width=width;canvas.height=height;
     pixels=ctx.createImageData(width,height);
     zBuffer=new Float32Array(width*height);
+    if(star)pinCoverage=new Uint8Array(width*height);
   }
 
   function render(tint,roughness,dark,transparency) {
     const data=pixels.data;
     const bg=dark?[41,45,41]:[241,243,236];
     zBuffer.fill(Infinity);
+    pinCoverage?.fill(0);
     for(let i=0;i<data.length;i+=4){
       data[i]=bg[0];data[i+1]=bg[1];data[i+2]=bg[2];data[i+3]=255;
     }
@@ -449,15 +466,16 @@ function createTrophyCanvas(THREE, stage, scene, camera) {
       const shade=mesh.material.userData.silverShade??1;
       const count=indices?.length??locations.count;
       const turquoise=mesh.material.userData.turquoise===true;
+      const embeddedPin=mesh.material.userData.embeddedPin===true;
       const cullBack=turquoise||mesh.name.startsWith('Continuous rounded cup');
       for(let i=0;i<count;i+=3){
         const a=9*(indices?indices[i]:i),b=9*(indices?indices[i+1]:i+1),c=9*(indices?indices[i+2]:i+2);
-        drawTriangle(points,a,b,c,shade,cullBack,turquoise);
+        drawTriangle(points,a,b,c,shade,cullBack,turquoise,embeddedPin);
       }
     });
     ctx.putImageData(pixels,0,0);
 
-    function drawTriangle(p,a,b,c,shade,cullBack,turquoise){
+    function drawTriangle(p,a,b,c,shade,cullBack,turquoise,embeddedPin){
       const ax=p[a],ay=p[a+1],bx=p[b],by=p[b+1],cx=p[c],cy=p[c+1];
       const area=(bx-ax)*(cy-ay)-(by-ay)*(cx-ax);
       if(Math.abs(area)<.0001||(cullBack&&area>0))return;
@@ -473,6 +491,7 @@ function createTrophyCanvas(THREE, stage, scene, camera) {
         if(z>=zBuffer[pixel])continue;
         const hasBacking=Number.isFinite(zBuffer[pixel]);
         zBuffer[pixel]=z;
+        if(pinCoverage&&!turquoise)pinCoverage[pixel]=Number(embeddedPin);
         let nx=u*p[a+3]+v*p[b+3]+w*p[c+3],ny=u*p[a+4]+v*p[b+4]+w*p[c+4],nz=u*p[a+5]+v*p[b+5]+w*p[c+5];
         const length=Math.hypot(nx,ny,nz)||1;
         if(nz<0){nx=-nx;ny=-ny;nz=-nz;}
@@ -496,11 +515,19 @@ function createTrophyCanvas(THREE, stage, scene, camera) {
           const rim=Math.exp(-((nz-.43)**2/.09));
           const highlight=key*.26+strip*.16+rim*.075;
           const shade=.82+softGlow*.21-edge**2*.19;
-          const pinMix=hasBacking ? transparency*.46 : 0;
+          const covered=pinCoverage[pixel];
+          // A soft edge from light scattering through the satin acrylic.
+          const neighbors=(pinCoverage[pixel-1]??0)+(pinCoverage[pixel+1]??0)
+            +(pinCoverage[pixel-width]??0)+(pinCoverage[pixel+width]??0);
+          const pinMix=transparency*(covered*.65+neighbors*.0875);
+          const backingMix=hasBacking&&!covered?transparency*.32:0;
           const shift=(.5+.5*Math.sin(2.6*localY-1.6*nx))*11;
-          data[j]=(tint[0]*shade+255*highlight+shift)*(1-pinMix)+(data[j]*.35+tint[0]*.35)*pinMix;
-          data[j+1]=(tint[1]*shade+105*highlight+shift)*(1-pinMix)+(data[j+1]*.60+tint[1]*.30)*pinMix;
-          data[j+2]=(tint[2]*shade+124*highlight+(11-shift))*(1-pinMix)+(data[j+2]*.60+tint[2]*.32)*pinMix;
+          const faceR=tint[0]*shade+255*highlight+shift;
+          const faceG=tint[1]*shade+105*highlight+shift;
+          const faceB=tint[2]*shade+124*highlight+(11-shift);
+          data[j]=faceR*(1-pinMix-backingMix)+(faceR*.58+13)*pinMix+(data[j]*.35+tint[0]*.35)*backingMix;
+          data[j+1]=faceG*(1-pinMix-backingMix)+(faceG*.58+32)*pinMix+(data[j+1]*.60+tint[1]*.30)*backingMix;
+          data[j+2]=faceB*(1-pinMix-backingMix)+(faceB*.61+34)*pinMix+(data[j+2]*.60+tint[2]*.32)*backingMix;
         }else{
           const silverTint=star?[1,1,.985]:tint;
           data[j]=value*silverTint[0]+4;data[j+1]=value*silverTint[1]+3;data[j+2]=value*silverTint[2]+1;
@@ -515,7 +542,7 @@ function initSculptedCharm(){
   const silverColor='#afaeac';
   const baseColor=star?'#32cbc5':silverColor;
   const defaultRoughness=star?.27:.39;
-  const defaultTransmission=.62;
+  const defaultTransmission=star?.72:.62;
   $('color').value=baseColor;$('rough').value=defaultRoughness;
   $('transmission').value=defaultTransmission;
   $('transVal').textContent=Math.round(defaultTransmission*100)+'%';
