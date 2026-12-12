@@ -527,7 +527,7 @@ float satinHash(vec3 p) {
   let frame=0,last=0;
   const previewTint=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/175);
   let tint=previewTint(silverColor),roughness=defaultRoughness;
-  let lastScale=8.0,lastY=.15,lastShift=-1.46;
+  let lastScale=8.2,lastY=1.39,lastShift=-1.46;
   function requestRender(){state.dirty=true;if(!frame&&!document.hidden)frame=requestAnimationFrame(draw);}
   function resize(){
     const w=stage.clientWidth,h=stage.clientHeight;
