@@ -67,6 +67,7 @@ if(keyringView){
   $('workshop-number').textContent='3D / В СБОРЕ';
   $('charm-number').textContent='6 подвесок';
   $('charm-title').textContent='Брелок в сборе';
+  document.querySelector('.intro .chip').lastChild.textContent=' Модель v02';
   $('charm-description').textContent='Шесть подвесок на одном кольце';
   document.querySelector('.eyebrow').textContent='БРЕЛОКИ';
   stage.classList.add('bundle-stage');
@@ -1013,7 +1014,9 @@ function createTrophyCanvas(THREE, stage, scene, camera) {
             for(let channel=0;channel<3;channel++)data[j+channel]=bodyColor[channel];
           }else if(kartPart==='acrylic'){
             const diffuse=.78+.22*nz;
-            const gloss=key*39+strip*68+(1-nz)**2*22;
+            const lx=u*p[a+6]+v*p[b+6]+w*p[c+6],ly=u*p[a+7]+v*p[b+7]+w*p[c+7];
+            const softReflection=Math.exp(-((lx+.36)**2/.25+(ly-.32)**2/1.35))*22;
+            const gloss=key*39+strip*68+(1-nz)**2*22+softReflection;
             for(let channel=0;channel<3;channel++)data[j+channel]=bodyColor[channel]*diffuse+gloss;
           }else if(kartPart==='metal'){
             const brightness=value*.91;
@@ -1348,7 +1351,7 @@ function createBundleAcrylic(isApril) {
   for(const y of centers)for(const side of [1,-1]){
     const logo=new THREE.Mesh(print,white);
     logo.position.set(0,y,side*(thickness/2+bevel+.002));
-    if(side<0)logo.rotation.y=Math.PI;
+    logo.rotation.set(0,side<0?Math.PI:0,isApril?0:side*.42);
     logo.userData.ignoreBundleHit=true;
     body.add(logo);
   }
@@ -1413,10 +1416,10 @@ function initKeyring(RoundedBoxGeometry) {
   const hmiCharm=mount('hmi','ТКЗ — HMI',hmiBody,point(322,114,-.10),
     v(-1.430,.831,-.027),.67,[.07,-.15,.73],point(399,91));
   const kartCharm=mount('kart','Карт Pitpad',createKart(THREE,RoundedBoxGeometry,graphite,metal).body,
-    point(226,240,.12),v(0,1.281,-1.053),.95,[.52,-.54,-.055],point(209,315));
+    point(230,232,.02),v(0,1.281,-1.053),.86,[.29,-.29,-.055],point(209,309));
   const starBody=createStar(THREE,turquoise,metal).body;
   starBody.children.find(part=>part.name==='Small link to the keyring')?.removeFromParent();
-  const starCharm=mount('star','Звезда',starBody,point(223,407,.14),
+  const starCharm=mount('star','Звезда',starBody,point(227,411,1.07),
     v(0,1.32,0),.50,[.11,.16,-.10],point(226,444));
   const charms=[sber,april,hmiCharm,trophy,kartCharm,starCharm];
 
@@ -1453,7 +1456,7 @@ function initKeyring(RoundedBoxGeometry) {
     chain(fixed(280,153,.025),anchor(trophy),2,.088,.093,.25),
     chain(fixed(233,165,.025),anchor(kartCharm),5,.091,.100,.30),
     chain(fixed(255,166,-.035),onKart(.25,.99,-1.041),5,.077,.081,.79),
-    chain(onKart(.74,-.31,1.365),anchor(starCharm),3,.082,.089,.45),
+    chain(onKart(.76,-.28,1.34),anchor(starCharm),3,.074,.082,.45),
   ];
 
   let renderer,environment,software=false;
