@@ -64,7 +64,7 @@ if (kart) {
   document.querySelector('.eyebrow').textContent = 'БРЕЛОКИ';
   $('workshop-number').textContent = '3D / 06';
   $('charm-number').textContent = '06 / 06';
-  document.querySelector('.intro .chip').lastChild.textContent = ' Модель v07';
+  document.querySelector('.intro .chip').lastChild.textContent = ' Модель v08';
   $('sber-link').removeAttribute('aria-current');
   $('kart-link').setAttribute('aria-current','page');
   stage.setAttribute('aria-label','Интерактивная 3D-модель карта Pitpad');
@@ -718,17 +718,16 @@ function createKart(THREE, RoundedBoxGeometry, graphite, steel) {
   pipe([v(-.839,-.238,1.301),v(-.676,-.249,1.407),v(-.422,-.246,1.386),
         v(.422,-.246,1.386),v(.676,-.249,1.407),v(.839,-.238,1.301)],
         .073,steel,'Front bumper seated underneath the nose');
-  // The end caps rise lengthwise toward the front tires.
-  const capProfile=roundedPolygon([
-    [-.162,-.110],[.170,-.110],[.170,-.024],[-.118,.104],[-.162,.090],
-  ].map(([z,y])=>new THREE.Vector2(z,y)));
-  const capGeometry=new THREE.ExtrudeGeometry(capProfile,{
-    depth:.196,bevelEnabled:true,bevelThickness:.031,bevelSize:.029,bevelSegments:6,curveSegments:8,
-  });
-  capGeometry.translate(0,0,-.196/2);
-  capGeometry.rotateY(-Math.PI/2);
+  // The triangular top face sits over vertical sides, with its point toward the nose.
   for(const sign of [-1,1]){
-    mesh(capGeometry,hubMetal,'Low wedge bumper end',sign*.755,-.190,1.411);
+    const footprint=roundedPolygon([
+      [.603,1.275],[.921,1.255],[.689,1.546],
+    ].map(([x,z])=>new THREE.Vector2(sign*x,-z)));
+    const tipGeometry=new THREE.ExtrudeGeometry(footprint,{
+      depth:.218,bevelEnabled:true,bevelThickness:.023,bevelSize:.023,bevelSegments:6,curveSegments:10,
+    });
+    tipGeometry.rotateX(-Math.PI/2);
+    mesh(tipGeometry,hubMetal,'Rounded triangular bumper tip',0,-.302,0);
   }
   pipe([v(-.66,-.213,-1.17),v(-.57,-.212,-1.376),v(.56,-.212,-1.376),
         v(.66,-.213,-1.17)],.056,steel,'Rear guard');
