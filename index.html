@@ -64,7 +64,7 @@ if (kart) {
   document.querySelector('.eyebrow').textContent = 'БРЕЛОКИ';
   $('workshop-number').textContent = '3D / 06';
   $('charm-number').textContent = '06 / 06';
-  document.querySelector('.intro .chip').lastChild.textContent = ' Модель v05';
+  document.querySelector('.intro .chip').lastChild.textContent = ' Модель v06';
   $('sber-link').removeAttribute('aria-current');
   $('kart-link').setAttribute('aria-current','page');
   stage.setAttribute('aria-label','Интерактивная 3D-модель карта Pitpad');
@@ -719,8 +719,16 @@ function createKart(THREE, RoundedBoxGeometry, graphite, steel) {
         v(.422,-.246,1.386),v(.676,-.249,1.407),v(.839,-.238,1.301)],
         .073,steel,'Front bumper seated underneath the nose');
   for(const sign of [-1,1]){
-    const tip=block(.326,.349,.280,.070,hubMetal,'Rounded bumper end',sign*.748,-.154,1.418);
-    tip.rotation.y=sign*.18;tip.rotation.x=.21;
+    const profile=roundedPolygon([
+      [-.150,-.130],[.152,-.130],[.152,.123],[.118,.184],[-.150,.021],
+    ].map(([x,y])=>new THREE.Vector2(sign*x,y)));
+    const geometry=new THREE.ExtrudeGeometry(profile,{
+      depth:.205,bevelEnabled:true,bevelThickness:.038,bevelSize:.034,bevelSegments:5,curveSegments:8,
+    });
+    geometry.translate(0,0,-.205/2);
+    const tip=mesh(geometry,hubMetal,'Triangular bumper end');
+    tip.position.set(sign*.748,-.154,1.410);
+    tip.rotation.set(.12,sign*.15,0);
   }
   pipe([v(-.66,-.213,-1.17),v(-.57,-.212,-1.376),v(.56,-.212,-1.376),
         v(.66,-.213,-1.17)],.056,steel,'Rear guard');
@@ -737,8 +745,8 @@ function createKart(THREE, RoundedBoxGeometry, graphite, steel) {
   }
   const noseFront=1.392,noseRear=.226;
   const noseShape=roundedPolygon([
-    [-.411,-noseFront],[.411,-noseFront],[.474,-.43],[.437,-noseRear],
-    [-.437,-noseRear],[-.474,-.43],
+    [-.444,-noseFront],[.444,-noseFront],[.555,-.43],[.520,-noseRear],
+    [-.520,-noseRear],[-.555,-.43],
   ].map(([x,y])=>new THREE.Vector2(x,y)));
   const panel=new THREE.ExtrudeGeometry(noseShape,{
     depth:.124,bevelEnabled:true,bevelThickness:.057,bevelSize:.047,bevelSegments:5,curveSegments:12,
@@ -833,10 +841,11 @@ function createKart(THREE, RoundedBoxGeometry, graphite, steel) {
         v(0,1.057,-1.047),v(.293,1.001,-1.043),v(.375,.73,-1.026),
         v(.368,.18,-.965)],.061,steel,'Silver loop behind the seat');
 
-  const mountHeight=noseSurface(noseRear)-.111;
+  const mountHeight=noseSurface(noseRear)-.096;
   const columnFoot=v(0,mountHeight,noseRear-.069);
-  const wheelCenter=v(0,.742,noseRear-.255);
-  const columnDirection=wheelCenter.clone().sub(columnFoot).normalize();
+  // Align the steering axis with the fairing so the wheel plane is perpendicular to it.
+  const columnDirection=v(0,noseSlope,-1).normalize();
+  const wheelCenter=columnFoot.clone().addScaledVector(columnDirection,.332);
   bar(v(0,mountHeight,noseRear+.023),columnFoot,.083,hubMetal,
     'Collar seated into the rear wall facing the seat');
   bar(columnFoot,wheelCenter,.050,dark,'Steering column leaving the rear wall');
@@ -854,9 +863,11 @@ function createKart(THREE, RoundedBoxGeometry, graphite, steel) {
     spoke.rotation.z=angle-Math.PI/2;steering.add(spoke);
   }
 
-  block(.42,.32,.49,.065,engine,'Rear engine casing',.42,-.020,-.954);
-  block(.33,.145,.32,.043,dark,'Engine cover',.45,.189,-.988);
-  for(let i=0;i<4;i++)block(.25,.023,.032,.009,insetMetal,'Engine cooling fin',.45,.274,-1.111+i*.063);
+  for(const sign of [-1,1]){
+    block(.42,.32,.49,.065,engine,'Rear loop mount housing',sign*.42,-.020,-.954);
+    block(.33,.145,.32,.043,dark,'Rear loop mount cover',sign*.45,.189,-.988);
+    for(let i=0;i<4;i++)block(.25,.023,.032,.009,insetMetal,'Mount cover rib',sign*.45,.274,-1.111+i*.063);
+  }
 
   function ring(radius,tube,name,position,rotation){
     const m=new THREE.Mesh(new THREE.TorusGeometry(radius,tube,14,54),steel);
