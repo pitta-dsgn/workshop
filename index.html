@@ -19,7 +19,7 @@ header strong{letter-spacing:.05em}.charms{display:flex;gap:8px;align-items:cent
 </style>
 </head>
 <body>
-<header><strong>WORKSHOP</strong><nav class="charms" aria-label="Брелоки"><a href="./" id="sber-link" aria-current="page">Сбер</a><a href="?charm=april" id="april-link">Апрель</a><a href="?charm=trophy" id="trophy-link">Т-Банк</a></nav><span id="workshop-number">3D / 01</span></header>
+<header><strong>WORKSHOP</strong><nav class="charms" aria-label="Брелоки"><a href="./" id="sber-link" aria-current="page">Сбер</a><a href="?charm=april" id="april-link">Апрель</a><a href="?charm=trophy" id="trophy-link">Т-Банк</a><a href="?charm=star" id="star-link">Звезда</a></nav><span id="workshop-number">3D / 01</span></header>
 <main>
 <div class="intro"><div><span class="eyebrow">БРЕЛОКИ / ПЕРВЫЙ ПРОТОТИП</span><h1 id="charm-title">Сбер</h1><p id="charm-description">Зелёный акрил, белый логотип и металлическое крепление</p></div><span class="chip"><span class="dot"></span> Модель v01</span></div>
 <div class="layout">
@@ -52,6 +52,20 @@ const stage=$('stage'),msg=$('message');
 const charmKey = new URLSearchParams(location.search).get('charm');
 const april = charmKey === 'april';
 const trophy = charmKey === 'trophy';
+const star = charmKey === 'star';
+if (star) {
+  document.title = 'Workshop — 04 / Звезда';
+  $('charm-title').textContent = 'Звезда';
+  $('charm-description').textContent = 'Бирюзовый акрил с металлическим штифтом внутри верхнего луча';
+  document.querySelector('.eyebrow').textContent = 'БРЕЛОКИ';
+  $('workshop-number').textContent = '3D / 04';
+  $('charm-number').textContent = '04 / 06';
+  $('sber-link').removeAttribute('aria-current');
+  $('star-link').setAttribute('aria-current','page');
+  stage.setAttribute('aria-label','Интерактивная 3D-модель бирюзовой звезды');
+  document.querySelector('.meta span').textContent = 'Акрил / сталь';
+  document.querySelector('.meta span:last-child').textContent = '';
+}
 const trophyLogo = {"w":49.64795684814453,"h":45.318153381347656,"d":"M 0 0 L 0 17.215248107910156 C 2.3541183471679688 14.556900024414062 6.634300231933594 12.757728576660156 11.528152465820312 12.757728576660156 L 16.846389770507812 12.757728576660156 L 16.846389770507812 32.770263671875 C 16.846389770507812 38.09452819824219 15.399772644042969 42.754798889160156 13.25335693359375 45.318153381347656 L 36.386573791503906 45.318153381347656 C 34.244651794433594 42.752197265625 32.80133819580078 38.09783935546875 32.80133819580078 32.780426025390625 L 32.80133819580078 12.757728576660156 L 38.11981964111328 12.757728576660156 C 43.01366424560547 12.757728576660156 47.293724060058594 14.556900024414062 49.64795684814453 17.215248107910156 L 49.64795684814453 0 L 0 0 Z"};
 if (trophy) {
   document.title = 'Workshop — 03 / Кубок Т-Банка';
@@ -318,9 +332,85 @@ function createTrophy(THREE, SVGLoader, silver) {
   return { trophy, body, keyring };
 }
 
+function createStar(THREE, acrylic, metal) {
+  const shapeGroup = new THREE.Group();
+  const body = new THREE.Group();
+  shapeGroup.add(body);
+
+  const outlineCorners = Array.from({length:10},(_,i)=>{
+    const angle=Math.PI/2 + i*Math.PI/5;
+    const radius=i%2 ? .77 : 1.29;
+    return new THREE.Vector2(Math.cos(angle)*radius,Math.sin(angle)*radius);
+  });
+  const outline=new THREE.Path();
+  for(let i=0;i<outlineCorners.length;i++){
+    const current=outlineCorners[i];
+    const previous=outlineCorners[(i+9)%10];
+    const next=outlineCorners[(i+1)%10];
+    const rounding=i%2?.28:.34;
+    const entry=current.clone().lerp(previous,rounding);
+    const exit=current.clone().lerp(next,rounding);
+    if(i===0)outline.moveTo(entry.x,entry.y);else outline.lineTo(entry.x,entry.y);
+    outline.quadraticCurveTo(current.x,current.y,exit.x,exit.y);
+  }
+  outline.closePath();
+
+  const contour=outline.getSpacedPoints(140).slice(0,-1);
+  const position=[],indices=[],layers=58;
+  for(let row=0;row<=layers;row++){
+    const angle=Math.PI*row/layers;
+    const width=Math.sin(angle)**.86;
+    const depth=.415*Math.cos(angle);
+    for(let i=0;i<contour.length;i++){
+      const p=contour[i];
+      position.push(p.x*width,p.y*width,depth*(1-.09*width*p.length()));
+      if(row<layers){
+        const current=row*contour.length+i;
+        const adjacent=row*contour.length+(i+1)%contour.length;
+        const lower=current+contour.length;
+        const lowerAdjacent=adjacent+contour.length;
+        indices.push(current,lower,adjacent,adjacent,lower,lowerAdjacent);
+      }
+    }
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(position,3));
+  geometry.setIndex(indices);geometry.computeVertexNormals();
+  // Give the two shared tips of the thickness profile consistent pole normals.
+  for(let i=0;i<contour.length;i++){
+    geometry.attributes.normal.setXYZ(i,0,0,1);
+    geometry.attributes.normal.setXYZ(layers*contour.length+i,0,0,-1);
+  }
+
+  const fastener=new THREE.Mesh(new THREE.CylinderGeometry(.026,.029,.39,20),metal);
+  fastener.name='Metal pin inside the upper point';
+  fastener.position.set(0,.965,0);
+  body.add(fastener);
+
+  function loop(radius,tube,name,y,rotationY){
+    const part=new THREE.Mesh(new THREE.TorusGeometry(radius,tube,14,52),metal);
+    part.name=name;part.position.y=y;part.rotation.y=rotationY;
+    return part;
+  }
+  const eye=loop(.071,.021,'Eye of the embedded pin',1.198,.25);
+  const link=loop(.098,.023,'Small oval attachment link',1.32,1.02);
+  link.scale.y=1.27;
+  const upperLink=loop(.105,.026,'Small link to the keyring',1.47,.17);
+  upperLink.scale.y=1.18;
+  body.add(eye,link,upperLink);
+  // Draw the shell after the fastener so the reserve renderer can blend the
+  // metal seen underneath into the translucent turquoise.
+  body.add(Object.assign(new THREE.Mesh(geometry,acrylic),{name:'Rounded translucent turquoise star'}));
+
+  const keyring=loop(.374,.049,'Split keyring',0,-.25);
+  const split=loop(.368,.035,'Second turn of split ring',0,0);
+  split.position.z=-.052;keyring.add(split);keyring.rotation.x=.25;
+  return {trophy:shapeGroup,body,keyring};
+}
+
 function createTrophyCanvas(THREE, stage, scene, camera) {
   const canvas=document.createElement('canvas');
-  canvas.setAttribute('aria-label','Интерактивная модель серебряного кубка');
+  canvas.setAttribute('aria-label',star?'Интерактивная модель бирюзовой звезды':'Интерактивная модель серебряного кубка');
   const ctx=canvas.getContext('2d',{alpha:false});
   if(!ctx)throw new Error('Canvas 2D недоступен');
   let pixels,zBuffer,width,height;
@@ -334,7 +424,7 @@ function createTrophyCanvas(THREE, stage, scene, camera) {
     zBuffer=new Float32Array(width*height);
   }
 
-  function render(tint,roughness,dark) {
+  function render(tint,roughness,dark,transparency) {
     const data=pixels.data;
     const bg=dark?[41,45,41]:[241,243,236];
     zBuffer.fill(Infinity);
@@ -358,14 +448,16 @@ function createTrophyCanvas(THREE, stage, scene, camera) {
       }
       const shade=mesh.material.userData.silverShade??1;
       const count=indices?.length??locations.count;
+      const turquoise=mesh.material.userData.turquoise===true;
+      const cullBack=turquoise||mesh.name.startsWith('Continuous rounded cup');
       for(let i=0;i<count;i+=3){
         const a=9*(indices?indices[i]:i),b=9*(indices?indices[i+1]:i+1),c=9*(indices?indices[i+2]:i+2);
-        drawTriangle(points,a,b,c,shade,mesh.name.startsWith('Continuous rounded cup'));
+        drawTriangle(points,a,b,c,shade,cullBack,turquoise);
       }
     });
     ctx.putImageData(pixels,0,0);
 
-    function drawTriangle(p,a,b,c,shade,cullBack){
+    function drawTriangle(p,a,b,c,shade,cullBack,turquoise){
       const ax=p[a],ay=p[a+1],bx=p[b],by=p[b+1],cx=p[c],cy=p[c+1];
       const area=(bx-ax)*(cy-ay)-(by-ay)*(cx-ax);
       if(Math.abs(area)<.0001||(cullBack&&area>0))return;
@@ -379,6 +471,7 @@ function createTrophyCanvas(THREE, stage, scene, camera) {
         if(Math.min(u,v,w)<-.00015)continue;
         const z=u*p[a+2]+v*p[b+2]+w*p[c+2],pixel=y*width+x;
         if(z>=zBuffer[pixel])continue;
+        const hasBacking=Number.isFinite(zBuffer[pixel]);
         zBuffer[pixel]=z;
         let nx=u*p[a+3]+v*p[b+3]+w*p[c+3],ny=u*p[a+4]+v*p[b+4]+w*p[c+4],nz=u*p[a+5]+v*p[b+5]+w*p[c+5];
         const length=Math.hypot(nx,ny,nz)||1;
@@ -395,18 +488,39 @@ function createTrophyCanvas(THREE, stage, scene, camera) {
         const grain=(((Math.imul(gx,73856093)^Math.imul(gy,19349663)^Math.imul(gz,83492791))>>>8)&31)-15.5;
         const value=(111+key*103+strip*62+bounce-shadeBand+(1-nz)*10+grain*.52)*shade;
         const j=pixel*4;
-        data[j]=value*tint[0]+4;data[j+1]=value*tint[1]+3;data[j+2]=value*tint[2]+1;
+        if(turquoise){
+          const localY=u*p[a+7]+v*p[b+7]+w*p[c+7];
+          const localX=u*p[a+6]+v*p[b+6]+w*p[c+6];
+          const edge=1-nz;
+          const softGlow=Math.exp(-((localX+.34)**2/.75+(localY+.24)**2/.66));
+          const rim=Math.exp(-((nz-.43)**2/.09));
+          const highlight=key*.26+strip*.16+rim*.075;
+          const shade=.82+softGlow*.21-edge**2*.19;
+          const pinMix=hasBacking ? transparency*.46 : 0;
+          const shift=(.5+.5*Math.sin(2.6*localY-1.6*nx))*11;
+          data[j]=(tint[0]*shade+255*highlight+shift)*(1-pinMix)+(data[j]*.35+tint[0]*.35)*pinMix;
+          data[j+1]=(tint[1]*shade+105*highlight+shift)*(1-pinMix)+(data[j+1]*.60+tint[1]*.30)*pinMix;
+          data[j+2]=(tint[2]*shade+124*highlight+(11-shift))*(1-pinMix)+(data[j+2]*.60+tint[2]*.32)*pinMix;
+        }else{
+          const silverTint=star?[1,1,.985]:tint;
+          data[j]=value*silverTint[0]+4;data[j+1]=value*silverTint[1]+3;data[j+2]=value*silverTint[2]+1;
+        }
       }
     }
   }
   return {domElement:canvas,setSize:resize,render,dispose(){}};
 }
 
-function initTrophy(){
-  const silverColor='#afaeac',defaultRoughness=.39;
-  $('color').value=silverColor;$('rough').value=defaultRoughness;
+function initSculptedCharm(){
+  const silverColor='#afaeac';
+  const baseColor=star?'#32cbc5':silverColor;
+  const defaultRoughness=star?.27:.39;
+  const defaultTransmission=.62;
+  $('color').value=baseColor;$('rough').value=defaultRoughness;
+  $('transmission').value=defaultTransmission;
+  $('transVal').textContent=Math.round(defaultTransmission*100)+'%';
   $('roughVal').textContent=Math.round(defaultRoughness*100)+'%';
-  $('transmission').closest('.field').hidden=true;
+  $('transmission').closest('.field').hidden=!star;
   $('depth').closest('.field').hidden=true;
   const scene=new THREE.Scene();
   scene.background=new THREE.Color('#f1f3ec');
@@ -438,7 +552,14 @@ float satinHash(vec3 p) {
   }
   satinTexture(silver);
 
-  const model=createTrophy(THREE,SVGLoader,silver);
+  const acrylic=star?new THREE.MeshPhysicalMaterial({
+    color:baseColor,roughness:defaultRoughness,transmission:defaultTransmission,
+    thickness:.84,ior:1.47,attenuationColor:new THREE.Color('#2ac9c3'),attenuationDistance:1.25,
+    clearcoat:.30,clearcoatRoughness:.29,metalness:0,iridescence:.14,iridescenceIOR:1.36,
+    iridescenceThicknessRange:[145,265],
+  }):null;
+  if(acrylic)acrylic.userData.turquoise=true;
+  const model=star?createStar(THREE,acrylic,silver):createTrophy(THREE,SVGLoader,silver);
   const swing=new THREE.Group();
   scene.add(swing,model.keyring);
   swing.add(model.trophy);
@@ -473,8 +594,8 @@ float satinHash(vec3 p) {
   const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
   const hitParts=model.body.children.filter(mesh=>mesh.isMesh);
   let frame=0,last=0;
-  const previewTint=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/175);
-  let tint=previewTint(silverColor),roughness=defaultRoughness;
+  const previewTint=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/(star?1:175));
+  let tint=previewTint(baseColor),roughness=defaultRoughness,transparency=defaultTransmission;
   let lastScale=8.2,lastY=1.39,lastShift=-1.46;
   function requestRender(){state.dirty=true;if(!frame&&!document.hidden)frame=requestAnimationFrame(draw);}
   function resize(){
@@ -489,7 +610,7 @@ float satinHash(vec3 p) {
     canvas.style.touchAction=mode==='inspect'?'none':'pan-y';
     $('hang').setAttribute('aria-pressed',mode==='hang');
     $('inspect').setAttribute('aria-pressed',mode==='inspect');
-    $('hint').textContent=mode==='hang'?'Наведи для раскачивания · Нажми для осмотра':'Перетаскивай, чтобы осмотреть гравировку';
+    $('hint').textContent=mode==='hang'?'Наведи для раскачивания · Нажми для осмотра':(star?'Перетаскивай, чтобы осмотреть крепление':'Перетаскивай, чтобы осмотреть гравировку');
     requestRender();
   }
   $('hang').onclick=()=>setMode('hang');
@@ -533,14 +654,24 @@ float satinHash(vec3 p) {
     const hex=$('color').value;
     roughness=Number($('rough').value);
     $('roughVal').textContent=Math.round(roughness*100)+'%';
-    silver.color.set(hex);
-    silver.roughness=roughness;
-    silver.clearcoatRoughness=roughness;
+    if(acrylic){
+      acrylic.color.set(hex);
+      acrylic.attenuationColor.set(hex);
+      acrylic.roughness=roughness;
+      transparency=Number($('transmission').value);
+      acrylic.transmission=transparency;
+      $('transVal').textContent=Math.round(transparency*100)+'%';
+    }else{
+      silver.color.set(hex);
+      silver.roughness=roughness;
+      silver.clearcoatRoughness=roughness;
+    }
     tint=previewTint(hex);
     requestRender();
   }
   $('color').addEventListener('input',updateMetal);
   $('rough').addEventListener('input',updateMetal);
+  if(star)$('transmission').addEventListener('input',updateMetal);
   function background(dark){
     state.dark=dark;
     scene.background.set(dark?'#292d29':'#f1f3ec');
@@ -550,7 +681,7 @@ float satinHash(vec3 p) {
   }
   $('light').onclick=()=>background(false);
   $('dark').onclick=()=>background(true);
-  $('reset').onclick=()=>{$('color').value=silverColor;$('rough').value=defaultRoughness;updateMetal();background(false);setMode('hang');};
+  $('reset').onclick=()=>{$('color').value=baseColor;$('rough').value=defaultRoughness;$('transmission').value=defaultTransmission;updateMetal();background(false);setMode('hang');};
 
   function draw(now){
     frame=0;
@@ -570,13 +701,13 @@ float satinHash(vec3 p) {
     lastScale=ease(lastScale,scale);lastShift=ease(lastShift,shift);lastY=ease(lastY,pivotY);
     camera.position.z=lastScale;camera.updateMatrixWorld(true);
     swing.position.y=lastY;
-    swing.rotation.z=(hanging?.19:.14)+state.swing;
+    swing.rotation.z=(star?(hanging?-.055:0):(hanging?.19:.14))+state.swing;
     model.trophy.rotation.x=state.pitch;
     model.trophy.rotation.y=state.yaw;
     model.trophy.position.y=lastShift;
     model.keyring.position.set(0,1.846,-.048);
     model.keyring.visible=hanging;
-    if(software)renderer.render(tint,roughness,state.dark);else renderer.render(scene,camera);
+    if(software)renderer.render(tint,roughness,state.dark,transparency);else renderer.render(scene,camera);
     state.dirty=false;
     const moving=Math.abs(state.swing-targetSwing)+Math.abs(state.velocity)+Math.abs(lastScale-scale)+Math.abs(lastShift-shift)+Math.abs(lastY-pivotY)+Math.abs(state.yaw-state.targetYaw)+Math.abs(state.pitch-state.targetPitch);
     if(moving>.002)frame=requestAnimationFrame(draw);else last=0;
@@ -592,12 +723,12 @@ float satinHash(vec3 p) {
   requestRender();
 }
 
-if (trophy) {
+if (trophy||star) {
   try {
-    initTrophy();
+    initSculptedCharm();
   } catch (error) {
     console.error(error);
-    msg.textContent='Не удалось запустить модель кубка. Попробуй обновить страницу.';
+    msg.textContent='Не удалось запустить модель. Попробуй обновить страницу.';
     msg.hidden=false;
   }
 } else {
