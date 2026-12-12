@@ -64,7 +64,7 @@ if (kart) {
   document.querySelector('.eyebrow').textContent = 'БРЕЛОКИ';
   $('workshop-number').textContent = '3D / 06';
   $('charm-number').textContent = '06 / 06';
-  document.querySelector('.intro .chip').lastChild.textContent = ' Модель v02';
+  document.querySelector('.intro .chip').lastChild.textContent = ' Модель v03';
   $('sber-link').removeAttribute('aria-current');
   $('kart-link').setAttribute('aria-current','page');
   stage.setAttribute('aria-label','Интерактивная 3D-модель карта Pitpad');
@@ -715,8 +715,9 @@ function createKart(THREE, RoundedBoxGeometry, graphite, steel) {
     }
   }
 
-  pipe([v(-.839,-.238,1.301),v(-.69,-.249,1.438),v(-.396,-.254,1.503),
-        v(.396,-.254,1.503),v(.69,-.249,1.438),v(.839,-.238,1.301)],.073,steel,'Wraparound front silver bumper');
+  pipe([v(-.839,-.238,1.301),v(-.676,-.249,1.407),v(-.427,-.246,1.429),
+        v(.427,-.246,1.429),v(.676,-.249,1.407),v(.839,-.238,1.301)],
+        .073,steel,'Front bumper seated underneath the nose');
   for(const sign of [-1,1]){
     const tip=block(.326,.349,.280,.070,hubMetal,'Rounded bumper end',sign*.748,-.154,1.418);
     tip.rotation.y=sign*.18;tip.rotation.x=.21;
@@ -734,11 +735,11 @@ function createKart(THREE, RoundedBoxGeometry, graphite, steel) {
     }
     path.closePath();return path;
   }
-  const noseShape=roundedPolygon([[-.453,-1.35],[.453,-1.35],[.357,-.105],[-.357,-.105]].map(([x,y])=>new THREE.Vector2(x,y)));
+  const noseShape=roundedPolygon([[-.468,-1.476],[.468,-1.476],[.374,-.082],[-.374,-.082]].map(([x,y])=>new THREE.Vector2(x,y)));
   const panel=new THREE.ExtrudeGeometry(noseShape,{
     depth:.124,bevelEnabled:true,bevelThickness:.057,bevelSize:.047,bevelSegments:5,curveSegments:12,
   });
-  const noseSlope=.274,noseBase=.194;
+  const noseSlope=.345,noseBase=.304;
   panel.rotateX(-Math.PI/2);
   const panelPoints=panel.attributes.position;
   for(let i=0;i<panelPoints.count;i++)panelPoints.setY(i,panelPoints.getY(i)+noseBase-noseSlope*panelPoints.getZ(i));
@@ -757,12 +758,13 @@ function createKart(THREE, RoundedBoxGeometry, graphite, steel) {
   printTexture.colorSpace=THREE.SRGBColorSpace;
   printTexture.anisotropy=4;
   const print=new THREE.MeshBasicMaterial({map:printTexture,transparent:true,alphaTest:.16,side:THREE.FrontSide,depthWrite:false,toneMapped:false});
-  const printWidth=.645,printLength=.403,printCenter=.726;
+  const printWidth=.645,printLength=.403,printCenter=.808;
   print.userData.kartPart='logo';
   print.userData.kartDecal={width:decalCanvas.width,height:decalCanvas.height,
     rgb:ctx.getImageData(0,0,decalCanvas.width,decalCanvas.height).data,printWidth,printLength,printCenter};
   const decal=new THREE.BufferGeometry();
-  const topAt=z=>noseBase+.124+.057+.0025-noseSlope*z;
+  const noseSurface=z=>noseBase+.124+.057-noseSlope*z;
+  const topAt=z=>noseSurface(z)+.0025;
   const rearZ=printCenter-printLength*.5,frontZ=printCenter+printLength*.5;
   decal.setAttribute('position',new THREE.Float32BufferAttribute([
     -printWidth/2,topAt(rearZ),rearZ, printWidth/2,topAt(rearZ),rearZ,
@@ -778,7 +780,7 @@ function createKart(THREE, RoundedBoxGeometry, graphite, steel) {
     v(0,.085,-.543),v(0,.412,-.645),v(0,.739,-.777),v(0,.958,-.859),
   ],false,'centripetal');
   const seatPosition=[],seatIndex=[],rows=45,columns=35;
-  const halfWidth=t=>.480-.086*Math.exp(-t*17)-.102*Math.exp(-(1-t)*17);
+  const halfWidth=t=>.480-.086*Math.exp(-t*17)-.092*THREE.MathUtils.smoothstep(t,.76,1);
   for(let side=0;side<2;side++)for(let row=0;row<=rows;row++){
     const t=row/rows,p=spine.getPoint(t),tangent=spine.getTangent(t);
     const normal=v(0,-tangent.z,tangent.y).normalize();
@@ -788,7 +790,10 @@ function createKart(THREE, RoundedBoxGeometry, graphite, steel) {
       const rim=.173*Math.abs(across)**4*endFade+.022*(1-across*across);
       const thickness=.105*(.65+.35*endFade);
       const offset=side===0?rim:rim-thickness;
-      seatPosition.push(across*halfWidth(t),p.y+normal.y*offset,p.z+normal.z*offset);
+      const crown=THREE.MathUtils.smoothstep(t,.70,1);
+      const roundCorner=crown*Math.abs(across)**3;
+      seatPosition.push(across*halfWidth(t),p.y+normal.y*offset-.119*roundCorner,
+        p.z+normal.z*offset+.053*roundCorner);
     }
   }
   const rowSize=columns+1,sideSize=(rows+1)*rowSize;
@@ -822,11 +827,18 @@ function createKart(THREE, RoundedBoxGeometry, graphite, steel) {
         v(0,1.057,-1.047),v(.293,1.001,-1.043),v(.375,.73,-1.026),
         v(.368,.18,-.965)],.061,steel,'Silver loop behind the seat');
 
-  const wheelCenter=v(0,.573,.271);
-  bar(v(0,.122,.475),wheelCenter,.058,dark,'Angled steering column');
-  bar(v(0,.258,.425),v(0,.352,.390),.102,hubMetal,'Steering column collar');
+  const columnZ=.234;
+  const columnFoot=v(0,noseSurface(columnZ)-.024,columnZ);
+  const wheelCenter=v(0,.665,.079);
+  const columnDirection=wheelCenter.clone().sub(columnFoot).normalize();
+  bar(columnFoot,wheelCenter,.054,dark,'Steering column tilted towards the seat');
+  bar(columnFoot.clone().addScaledVector(columnDirection,.005),
+    columnFoot.clone().addScaledVector(columnDirection,.102),.093,hubMetal,
+    'Collar fixed into the top of the nose');
   const steering=new THREE.Group();
-  steering.position.copy(wheelCenter);steering.rotation.x=-1.05;body.add(steering);
+  steering.position.copy(wheelCenter);
+  steering.quaternion.setFromUnitVectors(v(0,0,1),columnDirection);
+  body.add(steering);
   const wheel=new THREE.Mesh(new THREE.TorusGeometry(.299,.062,18,64),rubber);
   wheel.name='Padded steering wheel';steering.add(wheel);
   const hub=new THREE.Mesh(new THREE.SphereGeometry(.057,20,14),dark);
@@ -845,12 +857,12 @@ function createKart(THREE, RoundedBoxGeometry, graphite, steel) {
     const m=new THREE.Mesh(new THREE.TorusGeometry(radius,tube,14,54),steel);
     m.name=name;m.position.set(...position);m.rotation.set(...rotation);return m;
   }
-  const eye=ring(.099,.031,'Small eyelet above the seat',[0,1.064,-.894],[.08,.38,0]);
-  const jump=ring(.125,.029,'Chain link above the seat',[0,1.254,-.911],[.10,1.12,.025]);
+  const eye=ring(.108,.029,'Attachment eye around the silver rear hoop',[0,1.115,-1.047],[.08,Math.PI/2,0]);
+  const jump=ring(.125,.029,'Chain link coupled to the rear hoop eye',[0,1.281,-1.053],[.10,.14,.025]);
   jump.scale.y=1.14;body.add(eye,jump);
   const keyring=ring(.374,.049,'Split keyring',[0,0,0],[.25,-.25,-.10]);
   keyring.add(ring(.368,.035,'Second turn of split ring',[0,0,-.052],[0,0,0]));
-  root.userData.hangPoint=v(0,1.31,-.911);
+  root.userData.hangPoint=v(0,1.337,-1.053);
   return {trophy:root,body,keyring};
 }
 
