@@ -67,7 +67,7 @@ if(keyringView){
   $('workshop-number').textContent='3D / В СБОРЕ';
   $('charm-number').textContent='6 подвесок';
   $('charm-title').textContent='Брелок в сборе';
-  document.querySelector('.intro .chip').lastChild.textContent=' Модель v08';
+  document.querySelector('.intro .chip').lastChild.textContent=' Модель v09';
   $('charm-description').textContent='Шесть подвесок на одном кольце';
   document.querySelector('.eyebrow').textContent='БРЕЛОКИ';
   document.body.classList.add('keyring-preview');
@@ -1404,8 +1404,8 @@ function initKeyring(RoundedBoxGeometry) {
     return {id,label,pivot,anchor,center};
   }
   const v=(x,y,z)=>new THREE.Vector3(x,y,z);
-  const sber=mount('sber','Сбер',createBundleAcrylic(false),point(184,115,.055),
-    v(.673,.866,0),.57,[.04,.15,-.54],point(140,132));
+  const sber=mount('sber','Сбер',createBundleAcrylic(false),point(184,137,.055),
+    v(.673,.866,0),.57,[.04,.15,-.54],point(140,154));
   const april=mount('april','Аптека «Апрель»',createBundleAcrylic(true),point(200,165,.15),
     v(0,1.75,0),.67,[.10,-.13,-.62],point(153,231));
   const trophyBody=createTrophy(THREE,SVGLoader,metal).body;
@@ -1453,7 +1453,7 @@ function initKeyring(RoundedBoxGeometry) {
     };
   }
   const chains=[
-    chain(sber,point(190,110,.025),1,.100,.105,.76),
+    chain(sber,point(196,137,.025),1,.100,.105,.76),
     chain(april,point(212,156,.025),1,.095,.102,1.08),
     chain(hmiCharm,point(300,115,.025),2,.102,.105,.32),
     chain(trophy,point(280,153,.025),2,.088,.093,.25),
@@ -1461,7 +1461,7 @@ function initKeyring(RoundedBoxGeometry) {
     chain(starCharm,point(259,166,-.04),18,.075,.082,.79,.27),
   ];
 
-  // Each chain has a fixed hinge on the ring and keeps its length as it swings.
+  // The chains keep their length while the top links slide along the ring.
   const forward=v(0,0,1);
   const reach={sber:.61,april:.67,hmi:.88,trophy:.64,kart:.94,star:.56};
   for(const [index,charm] of charms.entries()){
@@ -1469,8 +1469,14 @@ function initKeyring(RoundedBoxGeometry) {
     charm.length=charm.arm.length();
     charm.chainVector=charm.anchor.clone().sub(charm.hinge);
     charm.chainLength=charm.chainVector.length();
-    charm.ringHinge=charm.hinge.clone();
-    charm.travel=.48/(1+7*charm.chainLength**3);
+    const offset=charm.hinge.clone().sub(ringCenter);
+    charm.attachmentZ=charm.hinge.z;
+    charm.railRadius=Math.hypot(offset.x,offset.y);
+    charm.railRest=charm.railAngle=charm.railTarget=Math.atan2(offset.x,-offset.y);
+    charm.railSpeed=0;
+    charm.railForce=0;
+    charm.actualCenter=charm.center.clone();
+    charm.velocity=v(0,0,0);
     charm.angle=(index%2?1:-1)*.024;
     charm.grabLimit=Math.min(.94,1.42/charm.chainLength);
     charm.speed=0;
@@ -1481,6 +1487,95 @@ function initKeyring(RoundedBoxGeometry) {
   }
   const chainEnd=v(0,0,0),depthDirection=v(0,0,0);
 
+  // Mounts slide around the lower arc and retain their order when they touch.
+  const railGap=.195,railEdge=1.70;
+  const railOrder=[...charms].sort((a,b)=>a.railRest-b.railRest);
+  for(const [index,charm] of railOrder.entries()){
+    charm.railMin=-railEdge+index*railGap;
+    charm.railMax=railEdge-(railOrder.length-1-index)*railGap;
+  }
+
+  // Small groups of contact volumes follow the visible silhouettes, including the long April strip.
+  const contactShapes={
+    sber:[[0,0,0,.49]],
+    april:[[-.54,-.74,0,.26],[-.25,-.36,0,.28],[.045,.04,0,.28],[.34,.44,0,.28],[.62,.82,0,.26]],
+    hmi:[[0,0,0,.63],[.42,.09,0,.40],[-.40,-.14,0,.38]],
+    trophy:[[0,.32,0,.53],[.19,-.37,0,.29]],
+    kart:[[-.33,-.36,.74,.58],[.28,-.04,.43,.58],[.28,.49,.20,.53]],
+    star:[[0,0,0,.49]],
+  };
+  const collisionPairs=[];
+  for(let i=0;i<charms.length-1;i++)for(let j=i+1;j<charms.length;j++){
+    const a=charms[i],b=charms[j],probes=[];
+    for(const [ax,ay,az,ar] of contactShapes[a.id])for(const [bx,by,bz,br] of contactShapes[b.id]){
+      const dx=b.center.x+bx-a.center.x-ax,dy=b.center.y+by-a.center.y-ay;
+      const dz=(b.center.z+bz-a.center.z-az)*.72;
+      probes.push({ax,ay,az,bx,by,bz,reach:Math.min(ar+br,Math.max(0,Math.hypot(dx,dy,dz)-.018))});
+    }
+    collisionPairs.push({a,b,probes});
+  }
+  const linkTangent=v(0,0,0),railTangent=v(0,0,0);
+
+  function contactForce(charm,fx,fy,held){
+    if(charm===held)return;
+    linkTangent.subVectors(charm.pivot.position,charm.hinge);
+    const arm=Math.max(charm.chainLength,.39);
+    charm.torque+=(-linkTangent.y*fx+linkTangent.x*fy)/(arm*arm+.3);
+    railTangent.subVectors(charm.hinge,ringCenter);
+    charm.railForce+=(-railTangent.y*fx+railTangent.x*fy)*.76;
+  }
+
+  function transferContacts(held){
+    for(const {a,b,probes} of collisionPairs){
+      let overlap=0,nx=0,ny=0;
+      for(const probe of probes){
+        const dx=b.actualCenter.x+probe.bx-a.actualCenter.x-probe.ax;
+        const dy=b.actualCenter.y+probe.by-a.actualCenter.y-probe.ay;
+        const dz=(b.actualCenter.z+probe.bz-a.actualCenter.z-probe.az)*.72;
+        const distance=Math.hypot(dx,dy,dz),depth=probe.reach-distance;
+        if(depth<=overlap||distance<.001)continue;
+        overlap=depth;
+        nx=dx/distance;
+        ny=dy/distance;
+      }
+      if(overlap<=0)continue;
+      const approaching=(a.velocity.x-b.velocity.x)*nx+(a.velocity.y-b.velocity.y)*ny;
+      const force=Math.min(32,Math.max(0,overlap*97+approaching*5.8));
+      contactForce(a,-nx*force,-ny*force,held);
+      contactForce(b,nx*force,ny*force,held);
+    }
+  }
+
+  function advanceRail(dt,held){
+    const shift=held?held.railTarget-held.railRest:0;
+    for(const charm of railOrder){
+      const target=charm===held?charm.railTarget:charm.railRest+shift*.41;
+      const old=charm.railAngle;
+      if(charm===held){
+        const follow=1-Math.exp(-29*dt);
+        charm.railAngle=THREE.MathUtils.lerp(old,target,follow);
+        charm.railSpeed=(charm.railAngle-old)/dt;
+      }else{
+        const acceleration=(target-old)*13-5.8*charm.railSpeed+charm.railForce;
+        charm.railSpeed=THREE.MathUtils.clamp(charm.railSpeed+acceleration*dt,-5,5);
+        charm.railAngle+=charm.railSpeed*dt;
+      }
+      charm.railAngle=THREE.MathUtils.clamp(charm.railAngle,charm.railMin,charm.railMax);
+    }
+    // Push through the stack instead of letting the attachment loops cross each other.
+    for(let pass=0;pass<railOrder.length;pass++)for(let i=1;i<railOrder.length;i++){
+      const left=railOrder[i-1],right=railOrder[i];
+      const overlap=railGap-(right.railAngle-left.railAngle);
+      if(overlap<=0)continue;
+      const leftShare=left===held?0:right===held?1:.5;
+      const speed=(left.railSpeed+right.railSpeed)*.47;
+      left.railAngle=Math.max(left.railMin,left.railAngle-overlap*leftShare);
+      right.railAngle=Math.min(right.railMax,right.railAngle+overlap*(1-leftShare));
+      if(left!==held)left.railSpeed=right===held?Math.min(speed,right.railSpeed):speed;
+      if(right!==held)right.railSpeed=left===held?Math.max(speed,left.railSpeed):speed;
+    }
+  }
+
   function addTorque(charm,fx,fy,focus){
     if(charm===focus)return;
     charm.torque+=(charm.weight.x*fy-charm.weight.y*fx)/(charm.length**2);
@@ -1488,11 +1583,16 @@ function initKeyring(RoundedBoxGeometry) {
 
   function stepPendulums(dt,focus,held){
     for(const charm of charms){
+      poseCharm(charm);
+      charm.actualCenter.copy(charm.center).sub(charm.anchor).add(charm.pivot.position);
       charm.weight.copy(charm.arm).applyAxisAngle(forward,charm.angle);
+      const dx=charm.pivot.position.x-charm.hinge.x,dy=charm.pivot.position.y-charm.hinge.y;
+      const rx=charm.hinge.x-ringCenter.x,ry=charm.hinge.y-ringCenter.y;
+      charm.velocity.set(-dy*charm.speed-ry*charm.railSpeed,dx*charm.speed+rx*charm.railSpeed,0);
       charm.torque=0;
+      charm.railForce=0;
     }
-    if(held)held.weight.copy(held.center).sub(held.anchor).add(held.pivot.position).sub(held.hinge);
-    if(focus){
+    if(focus&&!held){
       for(let i=0;i<charms.length-1;i++)for(let j=i+1;j<charms.length;j++){
         const a=charms[i],b=charms[j],direct=a===focus||b===focus;
         const dx=b.hinge.x+b.weight.x-a.hinge.x-a.weight.x;
@@ -1505,7 +1605,10 @@ function initKeyring(RoundedBoxGeometry) {
         addTorque(a,-dx*pressure,-dy*pressure,focus);
         addTorque(b,dx*pressure,dy*pressure,focus);
       }
+      for(const charm of charms)charm.railForce=charm.torque*.25/(.55+charm.chainLength);
     }
+    transferContacts(held);
+    advanceRail(dt,held);
     for(const charm of charms){
       if(charm===held)continue;
       const stiffness=11.5+3.8/Math.max(.76,charm.length);
@@ -1523,9 +1626,11 @@ function initKeyring(RoundedBoxGeometry) {
   }
 
   function poseCharm(charm){
-    // Short attachments can slide a little around the ring as their neighbors move.
-    charm.hinge.copy(charm.ringHinge).sub(ringCenter)
-      .applyAxisAngle(forward,charm.angle*charm.travel).add(ringCenter);
+    charm.hinge.set(
+      ringCenter.x+Math.sin(charm.railAngle)*charm.railRadius,
+      ringCenter.y-Math.cos(charm.railAngle)*charm.railRadius,
+      charm.attachmentZ,
+    );
     const lift=charm.emphasis*.29;
     chainEnd.copy(charm.chainVector).applyAxisAngle(forward,charm.angle);
     depthDirection.copy(forward).addScaledVector(chainEnd,-chainEnd.z/(charm.chainLength**2)).normalize();
@@ -1621,7 +1726,10 @@ function initKeyring(RoundedBoxGeometry) {
     const focus=held??charms.find(charm=>charm.id===active);
     if(reduced.matches){
       if(settleWithoutMotion){
-        for(const charm of charms)if(charm!==held)charm.angle=charm.speed=charm.coast=0;
+        for(const charm of charms)if(charm!==held){
+          charm.angle=charm.speed=charm.coast=charm.railSpeed=0;
+          charm.railAngle=charm.railRest;
+        }
         for(let i=0;i<110;i++)stepPendulums(1/120,focus,held);
         for(const charm of charms)if(charm!==held)charm.speed=0;
         settleWithoutMotion=false;
@@ -1637,7 +1745,9 @@ function initKeyring(RoundedBoxGeometry) {
       poseCharm(charm);
       if(!reduced.matches){
         moving ||= (charm!==held&&(Math.abs(charm.speed)>.004||(charm.coast>0&&Math.abs(charm.angle)>.003)))
-          ||Math.abs(charm.emphasis-target)>.004||(!focus&&Math.abs(charm.angle)>.003);
+          ||Math.abs(charm.emphasis-target)>.004||(!focus&&Math.abs(charm.angle)>.003)
+          ||Math.abs(charm.railSpeed)>.006||(!held&&!focus&&Math.abs(charm.railRest-charm.railAngle)>.006)
+          ||(charm===held&&Math.abs(charm.railTarget-charm.railAngle)>.004);
       }
     }
     chains.forEach(update=>update());
@@ -1673,7 +1783,7 @@ function initKeyring(RoundedBoxGeometry) {
     const angle=handAngle(event,origin);
     if(angle===null)return;
     grab={
-      charm,origin,angle,initialAngle:charm.angle,
+      charm,origin,angle,initialAngle:charm.angle,initialRail:charm.railAngle,worldX:grabPoint.x,
       id:event.pointerId,x:event.clientX,y:event.clientY,time:event.timeStamp,moved:false,
       prior:active,
     };
@@ -1688,8 +1798,11 @@ function initKeyring(RoundedBoxGeometry) {
     if(pointerAngle===null)return;
     grab.moved=true;
     const {charm}=grab;
+    const slide=(grabPoint.x-grab.worldX)*.90/charm.railRadius;
+    charm.railTarget=THREE.MathUtils.clamp(grab.initialRail+slide,charm.railMin,charm.railMax);
     const difference=pointerAngle-grab.angle;
-    const desired=grab.initialAngle+Math.atan2(Math.sin(difference),Math.cos(difference));
+    const desired=grab.initialAngle+Math.atan2(Math.sin(difference),Math.cos(difference))
+      -(charm.railAngle-grab.initialRail)*.42;
     const next=THREE.MathUtils.clamp(desired,-charm.grabLimit,charm.grabLimit);
     const elapsed=Math.max(.012,(event.timeStamp-grab.time)/1000);
     const velocity=THREE.MathUtils.clamp((next-charm.angle)/elapsed,-4.8,4.8);
