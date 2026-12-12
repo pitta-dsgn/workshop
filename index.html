@@ -64,7 +64,7 @@ if (kart) {
   document.querySelector('.eyebrow').textContent = 'БРЕЛОКИ';
   $('workshop-number').textContent = '3D / 06';
   $('charm-number').textContent = '06 / 06';
-  document.querySelector('.intro .chip').lastChild.textContent = ' Модель v04';
+  document.querySelector('.intro .chip').lastChild.textContent = ' Модель v05';
   $('sber-link').removeAttribute('aria-current');
   $('kart-link').setAttribute('aria-current','page');
   stage.setAttribute('aria-label','Интерактивная 3D-модель карта Pitpad');
@@ -715,8 +715,8 @@ function createKart(THREE, RoundedBoxGeometry, graphite, steel) {
     }
   }
 
-  pipe([v(-.839,-.238,1.301),v(-.676,-.249,1.407),v(-.427,-.246,1.429),
-        v(.427,-.246,1.429),v(.676,-.249,1.407),v(.839,-.238,1.301)],
+  pipe([v(-.839,-.238,1.301),v(-.676,-.249,1.407),v(-.422,-.246,1.386),
+        v(.422,-.246,1.386),v(.676,-.249,1.407),v(.839,-.238,1.301)],
         .073,steel,'Front bumper seated underneath the nose');
   for(const sign of [-1,1]){
     const tip=block(.326,.349,.280,.070,hubMetal,'Rounded bumper end',sign*.748,-.154,1.418);
@@ -735,13 +735,17 @@ function createKart(THREE, RoundedBoxGeometry, graphite, steel) {
     }
     path.closePath();return path;
   }
-  const noseShape=roundedPolygon([[-.468,-1.476],[.468,-1.476],[.374,-.082],[-.374,-.082]].map(([x,y])=>new THREE.Vector2(x,y)));
+  const noseFront=1.392,noseRear=.226;
+  const noseShape=roundedPolygon([
+    [-.411,-noseFront],[.411,-noseFront],[.474,-.43],[.437,-noseRear],
+    [-.437,-noseRear],[-.474,-.43],
+  ].map(([x,y])=>new THREE.Vector2(x,y)));
   const panel=new THREE.ExtrudeGeometry(noseShape,{
     depth:.124,bevelEnabled:true,bevelThickness:.057,bevelSize:.047,bevelSegments:5,curveSegments:12,
   });
-  const noseSlope=.435;
-  // Increase the rake about the bumper contact point.
-  const noseBase=.304+(noseSlope-.345)*1.476;
+  // Keep the seat-side mounting height and bumper height on the shorter fairing.
+  const noseSlope=.435*(1.476-.082)/(noseFront-noseRear);
+  const noseBase=.304-.345*1.476+noseSlope*noseFront;
   panel.rotateX(-Math.PI/2);
   const panelPoints=panel.attributes.position;
   for(let i=0;i<panelPoints.count;i++)panelPoints.setY(i,panelPoints.getY(i)+noseBase-noseSlope*panelPoints.getZ(i));
@@ -760,7 +764,7 @@ function createKart(THREE, RoundedBoxGeometry, graphite, steel) {
   printTexture.colorSpace=THREE.SRGBColorSpace;
   printTexture.anisotropy=4;
   const print=new THREE.MeshBasicMaterial({map:printTexture,transparent:true,alphaTest:.16,side:THREE.FrontSide,depthWrite:false,toneMapped:false});
-  const printWidth=.645,printLength=.403,printCenter=.808;
+  const printWidth=.645,printLength=.403,printCenter=(noseFront+noseRear)/2;
   print.userData.kartPart='logo';
   print.userData.kartDecal={width:decalCanvas.width,height:decalCanvas.height,
     rgb:ctx.getImageData(0,0,decalCanvas.width,decalCanvas.height).data,printWidth,printLength,printCenter};
@@ -829,12 +833,11 @@ function createKart(THREE, RoundedBoxGeometry, graphite, steel) {
         v(0,1.057,-1.047),v(.293,1.001,-1.043),v(.375,.73,-1.026),
         v(.368,.18,-.965)],.061,steel,'Silver loop behind the seat');
 
-  const rearWallZ=.082;
-  const mountHeight=noseSurface(rearWallZ)-.111;
-  const columnFoot=v(0,mountHeight,.013);
-  const wheelCenter=v(0,.742,-.173);
+  const mountHeight=noseSurface(noseRear)-.111;
+  const columnFoot=v(0,mountHeight,noseRear-.069);
+  const wheelCenter=v(0,.742,noseRear-.255);
   const columnDirection=wheelCenter.clone().sub(columnFoot).normalize();
-  bar(v(0,mountHeight,.105),columnFoot,.083,hubMetal,
+  bar(v(0,mountHeight,noseRear+.023),columnFoot,.083,hubMetal,
     'Collar seated into the rear wall facing the seat');
   bar(columnFoot,wheelCenter,.050,dark,'Steering column leaving the rear wall');
   const steering=new THREE.Group();
