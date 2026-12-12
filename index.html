@@ -67,7 +67,7 @@ if(keyringView){
   $('workshop-number').textContent='3D / В СБОРЕ';
   $('charm-number').textContent='6 подвесок';
   $('charm-title').textContent='Брелок в сборе';
-  document.querySelector('.intro .chip').lastChild.textContent=' Модель v03';
+  document.querySelector('.intro .chip').lastChild.textContent=' Модель v04';
   $('charm-description').textContent='Шесть подвесок на одном кольце';
   document.querySelector('.eyebrow').textContent='БРЕЛОКИ';
   stage.classList.add('bundle-stage');
@@ -1419,8 +1419,8 @@ function initKeyring(RoundedBoxGeometry) {
     point(230,232,.02),v(0,1.281,-1.053),.86,[.29,-.29,-.055],point(209,309));
   const starBody=createStar(THREE,turquoise,metal).body;
   starBody.children.find(part=>part.name==='Small link to the keyring')?.removeFromParent();
-  const starCharm=mount('star','Звезда',starBody,point(227,411,1.07),
-    v(0,1.32,0),.50,[.11,.16,-.10],point(226,444));
+  const starCharm=mount('star','Звезда',starBody,point(229,428,-.62),
+    v(0,1.32,0),.50,[.11,.16,-.10],point(228,462,-.62));
   const charms=[sber,april,hmiCharm,trophy,kartCharm,starCharm];
 
   const linkMesh=new THREE.TorusGeometry(1,.24,10,26);
@@ -1446,17 +1446,13 @@ function initKeyring(RoundedBoxGeometry) {
   }
   const fixed=(x,y,z)=>()=>point(x,y,z);
   const anchor=charm=>()=>charm.pivot.position;
-  function onKart(x,y,z){
-    return ()=>v(x,y,z).applyMatrix4(kartCharm.body.matrix).applyMatrix4(kartCharm.pivot.matrix);
-  }
   const chains=[
     chain(fixed(190,110,.025),anchor(sber),1,.100,.105,.76),
     chain(fixed(212,156,.025),anchor(april),1,.095,.102,1.08),
     chain(fixed(300,115,.025),anchor(hmiCharm),2,.102,.105,.32),
     chain(fixed(280,153,.025),anchor(trophy),2,.088,.093,.25),
     chain(fixed(233,165,.025),anchor(kartCharm),5,.091,.100,.30),
-    chain(fixed(255,166,-.035),onKart(.25,.99,-1.041),5,.077,.081,.79),
-    chain(onKart(.76,-.28,1.34),anchor(starCharm),3,.074,.082,.45),
+    chain(fixed(259,166,-.04),anchor(starCharm),18,.075,.082,.79),
   ];
 
   let renderer,environment,software=false;
