@@ -1514,7 +1514,7 @@ function initKeyring(RoundedBoxGeometry) {
       charm.speed+=(restoring+charm.torque-damping*charm.speed)*dt;
       charm.angle+=charm.speed*dt;
       const limit=charm.coast>0?charm.grabLimit:Math.min(.44,.80/charm.length);
-      charm.coast=Math.max(0,charm.coast-dt*.72);
+      charm.coast=Math.max(0,charm.coast-dt*.44);
       if(Math.abs(charm.angle)>limit){
         charm.angle=Math.sign(charm.angle)*limit;
         charm.speed=0;
@@ -1636,7 +1636,7 @@ function initKeyring(RoundedBoxGeometry) {
       charm.emphasis=THREE.MathUtils.lerp(charm.emphasis,target,amount);
       poseCharm(charm);
       if(!reduced.matches){
-        moving ||= (charm!==held&&Math.abs(charm.speed)>.004)
+        moving ||= (charm!==held&&(Math.abs(charm.speed)>.004||(charm.coast>0&&Math.abs(charm.angle)>.003)))
           ||Math.abs(charm.emphasis-target)>.004||(!focus&&Math.abs(charm.angle)>.003);
       }
     }
