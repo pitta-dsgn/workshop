@@ -16,10 +16,12 @@ header strong{letter-spacing:.05em}.charms{display:flex;gap:8px;align-items:cent
 @media(max-width:420px){main{padding:12px}.stage{min-height:415px}.stage-top .chip{font-size:10px;padding:7px 8px}.btn{padding:8px 10px}}
 .field[hidden]{display:none}
 @media(max-width:480px){header{flex-wrap:wrap;gap:8px}.charms{margin-right:0}.charms a{padding:7px 8px}#workshop-number{display:none}}
+.bundle-charms{display:grid;gap:8px}.bundle-charms .btn{text-align:left}.bundle-charms .is-current{background:#242824;color:#fff;border-color:#242824}.bundle-stage canvas{touch-action:none}
+@media(max-width:800px){.bundle-charms{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
-<header><strong>WORKSHOP</strong><nav class="charms" aria-label="Брелоки"><a href="./" id="sber-link" aria-current="page">Сбер</a><a href="?charm=april" id="april-link">Апрель</a><a href="?charm=trophy" id="trophy-link">Т-Банк</a><a href="?charm=star" id="star-link">Звезда</a><a href="?charm=hmi" id="hmi-link">HMI</a><a href="?charm=kart" id="kart-link">Pitpad</a></nav><span id="workshop-number">3D / 01</span></header>
+<header><strong>WORKSHOP</strong><nav class="charms" aria-label="Брелоки"><a href="./" id="sber-link" aria-current="page">Сбер</a><a href="?charm=april" id="april-link">Апрель</a><a href="?charm=trophy" id="trophy-link">Т-Банк</a><a href="?charm=star" id="star-link">Звезда</a><a href="?charm=hmi" id="hmi-link">HMI</a><a href="?charm=kart" id="kart-link">Pitpad</a><a href="?charm=keyring" id="keyring-link">В сборе</a></nav><span id="workshop-number">3D / 01</span></header>
 <main>
 <div class="intro"><div><span class="eyebrow">БРЕЛОКИ / ПЕРВЫЙ ПРОТОТИП</span><h1 id="charm-title">Сбер</h1><p id="charm-description">Зелёный акрил, белый логотип и металлическое крепление</p></div><span class="chip"><span class="dot"></span> Модель v01</span></div>
 <div class="layout">
@@ -55,8 +57,21 @@ const trophy = charmKey === 'trophy';
 const star = charmKey === 'star';
 const hmi = charmKey === 'hmi';
 const kart = charmKey === 'kart';
+const keyringView = charmKey === 'keyring';
 const kartLogo = [{"x":0,"y":35,"d":"M 0 80 L 26 80 L 55.5 18.5 L 137 18.5 L 147 0 L 39 0 L 0 80 Z","color":"#f6f6f6"},{"x":31,"y":0,"d":"M 0 18.5 L 116.5 18.5 C 128.658540725708 23.351473331451416 132.0443456172943 29.702757835388184 129.9990692138672 45.5 C 123.06280565261841 62.17356491088867 116.05305767059326 66.45304894447327 100.49906921386719 69 L 33.216827392578125 69 L 24.252483367919922 87.5 L 104.49906921386719 87.5 C 127.99906921386719 82.5 140.63561916351318 75.97719383239746 152.9990692138672 45.5 C 152.57610097527504 17.32499885559082 146.12171173095703 7.367070198059082 125.99906921386719 0.5 L 9 0 L 0 18.5 Z","color":"#f6f6f6"},{"x":42,"y":99,"d":"M 7.890410958904109 0 L 0 16 L 28.109589041095887 16 L 36 0 L 7.890410958904109 0 Z","color":"#b3f562"},{"x":80,"y":99,"d":"M 7.890410958904109 0 L 0 16 L 28.109589041095887 16 L 36 0 L 7.890410958904109 0 Z","color":"#b3f562"},{"x":118,"y":99,"d":"M 7.890410958904109 0 L 0 16 L 28.109589041095887 16 L 36 0 L 7.890410958904109 0 Z","color":"#b3f562"}];
-const roundedBoxModule = kart ? import('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/geometries/RoundedBoxGeometry.js') : null;
+const roundedBoxModule = kart || keyringView ? import('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/geometries/RoundedBoxGeometry.js') : null;
+if(keyringView){
+  document.title='Workshop — Брелок в сборе';
+  $('sber-link').removeAttribute('aria-current');
+  $('keyring-link').setAttribute('aria-current','page');
+  $('workshop-number').textContent='3D / В СБОРЕ';
+  $('charm-number').textContent='6 подвесок';
+  $('charm-title').textContent='Брелок в сборе';
+  $('charm-description').textContent='Шесть подвесок на одном кольце';
+  document.querySelector('.eyebrow').textContent='БРЕЛОКИ';
+  stage.classList.add('bundle-stage');
+  stage.setAttribute('aria-label','Интерактивный брелок в сборе');
+}
 if (kart) {
   document.title = 'Workshop — 06 / Карт Pitpad';
   $('charm-title').textContent = 'Карт Pitpad';
@@ -123,7 +138,8 @@ const transmissionDefault = april ? .66 : .72;
 const logoSize = april ? .49 : 1.47;
 const diskRadius = .43;
 const diskPitch = .64;
-const printCenters = april ? Array.from({length:5}, (_,i) => (2-i)*diskPitch) : [0];
+const aprilPrintCenters = Array.from({length:5}, (_,i) => (2-i)*diskPitch);
+const printCenters = april ? aprilPrintCenters : [0];
 const holeX = april ? 0 : .673;
 const holeY = april ? 1.75 : .866;
 const holeRadius = april ? .087 : .107;
@@ -148,8 +164,8 @@ $('transmission').value = transmissionDefault;
 $('roughVal').textContent = Math.round(100*roughDefault)+'%';
 $('transVal').textContent = Math.round(100*transmissionDefault)+'%';
 
-function buildContour() {
-  if (!april) {
+function buildContour(isApril = april) {
+  if (!isApril) {
     return Array.from({length:180}, (_,i)=>{
       const angle=i/180*Math.PI*2;
       const delta=Math.atan2(Math.sin(angle-.91),Math.cos(angle-.91));
@@ -158,9 +174,9 @@ function buildContour() {
     });
   }
   // Take the outer envelope of the five overlapping discs and the mounting tab.
-  const circles=printCenters.map(y=>({y,r:diskRadius}));
+  const circles=aprilPrintCenters.map(y=>({y,r:diskRadius}));
   circles.push({y:1.73,r:.158});
-  const min=printCenters.at(-1)-diskRadius;
+  const min=aprilPrintCenters.at(-1)-diskRadius;
   const max=1.73+.158;
   const samples=Array.from({length:321},(_,i)=>min+(max-min)*i/320);
   const half=samples.map(y=>{
@@ -895,12 +911,12 @@ function createTrophyCanvas(THREE, stage, scene, camera) {
   const pos=new THREE.Vector3(),normal=new THREE.Vector3(),normalMatrix=new THREE.Matrix3();
 
   function resize(w,h){
-    const scale=Math.min(1,880/w,620/h);
+    const scale=keyringView?Math.min(1,760/w,570/h):Math.min(1,880/w,620/h);
     width=Math.max(1,Math.round(w*scale));height=Math.max(1,Math.round(h*scale));
     canvas.width=width;canvas.height=height;
     pixels=ctx.createImageData(width,height);
     zBuffer=new Float32Array(width*height);
-    if(star)pinCoverage=new Uint8Array(width*height);
+    if(star||keyringView)pinCoverage=new Uint8Array(width*height);
   }
 
   function render(tint,roughness,dark,transparency) {
@@ -934,7 +950,7 @@ function createTrophyCanvas(THREE, stage, scene, camera) {
       const pixelScreen=mesh.material.userData.pixelScreen;
       const kartPart=mesh.material.userData.kartPart;
       const decal=mesh.material.userData.kartDecal;
-      const pigment=kartPart&&kartPart!=='logo'
+      const pigment=(kartPart&&kartPart!=='logo')||(keyringView&&turquoise)
         ?[16,8,0].map(shift=>(mesh.material.color.getHex()>>shift)&255):null;
       const surfaceRoughness=mesh.material.roughness;
       const cullBack=turquoise||Boolean(hmiPart)||kartPart==='logo'||mesh.name.startsWith('Continuous rounded cup');
@@ -992,8 +1008,14 @@ function createTrophyCanvas(THREE, stage, scene, camera) {
         const value=(111+key*103+strip*62+bounce-shadeBand+(1-nz)*10+grain*.52)*shade;
         const j=pixel*4;
         if(kartPart){
-          const bodyColor=kartPart==='graphite'?tint:pigment;
-          if(kartPart==='metal'){
+          const bodyColor=kartPart==='graphite'&&!keyringView?tint:pigment;
+          if(kartPart==='print'){
+            for(let channel=0;channel<3;channel++)data[j+channel]=bodyColor[channel];
+          }else if(kartPart==='acrylic'){
+            const diffuse=.78+.22*nz;
+            const gloss=key*39+strip*68+(1-nz)**2*22;
+            for(let channel=0;channel<3;channel++)data[j+channel]=bodyColor[channel]*diffuse+gloss;
+          }else if(kartPart==='metal'){
             const brightness=value*.91;
             data[j]=brightness*bodyColor[0]/174;data[j+1]=brightness*bodyColor[1]/174;data[j+2]=brightness*bodyColor[2]/174;
           }else{
@@ -1041,14 +1063,15 @@ function createTrophyCanvas(THREE, stage, scene, camera) {
           const pinMix=transparency*(covered*.65+neighbors*.0875);
           const backingMix=hasBacking&&!covered?transparency*.32:0;
           const shift=(.5+.5*Math.sin(2.6*localY-1.6*nx))*11;
-          const faceR=tint[0]*shade+255*highlight+shift;
-          const faceG=tint[1]*shade+105*highlight+shift;
-          const faceB=tint[2]*shade+124*highlight+(11-shift);
-          data[j]=faceR*(1-pinMix-backingMix)+(faceR*.58+13)*pinMix+(data[j]*.35+tint[0]*.35)*backingMix;
-          data[j+1]=faceG*(1-pinMix-backingMix)+(faceG*.58+32)*pinMix+(data[j+1]*.60+tint[1]*.30)*backingMix;
-          data[j+2]=faceB*(1-pinMix-backingMix)+(faceB*.61+34)*pinMix+(data[j+2]*.60+tint[2]*.32)*backingMix;
+          const [red,green,blue]=pigment??tint;
+          const faceR=red*shade+255*highlight+shift;
+          const faceG=green*shade+105*highlight+shift;
+          const faceB=blue*shade+124*highlight+(11-shift);
+          data[j]=faceR*(1-pinMix-backingMix)+(faceR*.58+13)*pinMix+(data[j]*.35+red*.35)*backingMix;
+          data[j+1]=faceG*(1-pinMix-backingMix)+(faceG*.58+32)*pinMix+(data[j+1]*.60+green*.30)*backingMix;
+          data[j+2]=faceB*(1-pinMix-backingMix)+(faceB*.61+34)*pinMix+(data[j+2]*.60+blue*.32)*backingMix;
         }else{
-          const silverTint=star||hmi||kart?[1,1,.985]:tint;
+          const silverTint=star||hmi||kart||keyringView?[1,1,.985]:tint;
           data[j]=value*silverTint[0]+4;data[j+1]=value*silverTint[1]+3;data[j+2]=value*silverTint[2]+1;
         }
       }
@@ -1292,7 +1315,312 @@ float satinHash(vec3 p) {
   requestRender();
 }
 
-if (trophy||star||hmi||kart) {
+function createBundleAcrylic(isApril) {
+  const body=new THREE.Group();
+  const color=isApril?'#f90068':'#519f09';
+  const face=new THREE.MeshPhysicalMaterial({
+    color,roughness:.22,transmission:.51,thickness:.20,ior:1.48,
+    attenuationColor:color,attenuationDistance:.58,clearcoat:.32,side:THREE.FrontSide,
+  });
+  face.userData.kartPart='acrylic';
+  const shape=new THREE.Shape(buildContour(isApril).map(([x,y])=>new THREE.Vector2(x,y)));
+  const hole=new THREE.Path();
+  hole.absarc(isApril?0:.673,isApril?1.75:.866,isApril?.087:.107,0,Math.PI*2,true);
+  shape.holes.push(hole);
+  const thickness=.138,bevel=.020;
+  const geometry=new THREE.ExtrudeGeometry(shape,{
+    depth:thickness,bevelEnabled:true,bevelThickness:bevel,bevelSize:bevel,bevelSegments:4,curveSegments:28,
+  });
+  geometry.translate(0,0,-thickness/2);
+  body.add(new THREE.Mesh(geometry,face));
+
+  const paths=isApril?aprilLogoPaths:sberLogoPaths;
+  const svg='<svg xmlns="http://www.w3.org/2000/svg">'+paths.map(({x,y,d})=>
+    '<path transform="translate('+x+' '+y+')" d="'+d+'"/>').join('')+'</svg>';
+  const prints=new SVGLoader().parse(svg).paths.flatMap(path=>SVGLoader.createShapes(path));
+  const white=new THREE.MeshBasicMaterial({color:'#fffdf8',side:THREE.DoubleSide});
+  white.userData.kartPart='print';
+  const logoWidth=isApril?.49:1.47;
+  const print=new THREE.ShapeGeometry(prints,12);
+  print.translate(-100,-100,0);
+  print.scale(logoWidth/200,-logoWidth/200,1);
+  const centers=isApril?aprilPrintCenters:[0];
+  for(const y of centers)for(const side of [1,-1]){
+    const logo=new THREE.Mesh(print,white);
+    logo.position.set(0,y,side*(thickness/2+bevel+.002));
+    if(side<0)logo.rotation.y=Math.PI;
+    logo.userData.ignoreBundleHit=true;
+    body.add(logo);
+  }
+  return body;
+}
+
+function initKeyring(RoundedBoxGeometry) {
+  const scene=new THREE.Scene();
+  scene.background=new THREE.Color('#f1f3ec');
+  const camera=new THREE.PerspectiveCamera(33,1,.1,45);
+  const assembly=new THREE.Group();
+  scene.add(assembly);
+  const point=(x,y,z=0)=>new THREE.Vector3((x-246)/72,(250-y)/72,z);
+  const metal=new THREE.MeshPhysicalMaterial({
+    color:'#b6b4af',metalness:1,roughness:.29,clearcoat:.13,side:THREE.DoubleSide,
+  });
+  const graphite=new THREE.MeshPhysicalMaterial({color:'#3e4144',roughness:.48,clearcoat:.08});
+  const hmiPlastic=new THREE.MeshPhysicalMaterial({color:'#009f96',roughness:.43,clearcoat:.13});
+  const turquoise=new THREE.MeshPhysicalMaterial({
+    color:'#32cbc5',roughness:.27,transmission:.72,ior:1.47,thickness:.84,
+    attenuationColor:'#2ac9c3',attenuationDistance:1.25,clearcoat:.30,iridescence:.14,
+  });
+  turquoise.userData.turquoise=true;
+
+  const ringCenter=point(245,112);
+  const ringRadius=.768;
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(ringRadius,.065,14,100),metal);
+  ring.position.copy(ringCenter);
+  assembly.add(ring);
+  const upperWrap=new THREE.Mesh(new THREE.TorusGeometry(ringRadius,.075,14,36,Math.PI*.65),metal);
+  upperWrap.rotation.z=.87;
+  upperWrap.position.copy(ringCenter).add(new THREE.Vector3(0,0,.033));
+  assembly.add(upperWrap);
+
+  const pickables=[];
+  function mount(id,label,body,anchor,eye,scale,angles,center) {
+    const pivot=new THREE.Group();
+    pivot.position.copy(anchor);
+    pivot.rotation.set(...angles);
+    body.position.copy(eye).multiplyScalar(-scale);
+    body.scale.setScalar(scale);
+    pivot.add(body);
+    assembly.add(pivot);
+    body.traverse(mesh=>{
+      if(!mesh.isMesh||mesh.userData.ignoreBundleHit||mesh.material.userData.kartPart==='logo')return;
+      mesh.userData.bundleId=id;
+      pickables.push(mesh);
+    });
+    return {id,label,pivot,body,anchor,angles,center,offset:new THREE.Vector3(),lean:0};
+  }
+  const v=(x,y,z)=>new THREE.Vector3(x,y,z);
+  const sber=mount('sber','Сбер',createBundleAcrylic(false),point(184,115,.055),
+    v(.673,.866,0),.57,[.04,.15,-.54],point(140,132));
+  const april=mount('april','Аптека «Апрель»',createBundleAcrylic(true),point(199,162,.15),
+    v(0,1.75,0),.67,[.10,-.13,-.72],point(145,223));
+  const trophyBody=createTrophy(THREE,SVGLoader,metal).body;
+  trophyBody.children.find(part=>part.name==='Jump ring')?.removeFromParent();
+  const trophy=mount('trophy','Кубок Т-Банка',trophyBody,point(297,171,-.02),
+    v(0,1.294,-.045),.59,[.12,.14,.32],point(319,227));
+  const hmiBody=createHMI(THREE,hmiPlastic,metal).body;
+  hmiBody.children.find(part=>part.name==='Upper attachment link')?.removeFromParent();
+  const hmiCharm=mount('hmi','ТКЗ — HMI',hmiBody,point(322,114,-.10),
+    v(-1.430,.831,-.027),.67,[.07,-.15,.73],point(399,91));
+  const kartCharm=mount('kart','Карт Pitpad',createKart(THREE,RoundedBoxGeometry,graphite,metal).body,
+    point(226,240,.12),v(0,1.281,-1.053),.95,[.52,-.54,-.055],point(209,315));
+  const starBody=createStar(THREE,turquoise,metal).body;
+  starBody.children.find(part=>part.name==='Small link to the keyring')?.removeFromParent();
+  const starCharm=mount('star','Звезда',starBody,point(223,407,.14),
+    v(0,1.32,0),.50,[.11,.16,-.10],point(226,444));
+  const charms=[sber,april,hmiCharm,trophy,kartCharm,starCharm];
+
+  const linkMesh=new THREE.TorusGeometry(1,.24,10,26);
+  const yAxis=v(0,1,0),linkDirection=v(0,0,0),spin=new THREE.Quaternion();
+  function chain(start,end,count,width,depth,twist) {
+    const links=Array.from({length:count},()=>{
+      const link=new THREE.Mesh(linkMesh,metal);
+      assembly.add(link);
+      return link;
+    });
+    return ()=>{
+      const first=start(),last=end();
+      linkDirection.subVectors(last,first).normalize();
+      const pitch=first.distanceTo(last)/links.length;
+      for(let i=0;i<links.length;i++){
+        const link=links[i];
+        link.position.lerpVectors(first,last,(i+.5)/links.length);
+        link.scale.set(width,pitch*.68,depth);
+        spin.setFromAxisAngle(yAxis,twist+i*Math.PI*.51);
+        link.quaternion.setFromUnitVectors(yAxis,linkDirection).multiply(spin);
+      }
+    };
+  }
+  const fixed=(x,y,z)=>()=>point(x,y,z);
+  const anchor=charm=>()=>charm.pivot.position;
+  function onKart(x,y,z){
+    return ()=>v(x,y,z).applyMatrix4(kartCharm.body.matrix).applyMatrix4(kartCharm.pivot.matrix);
+  }
+  const chains=[
+    chain(fixed(190,110,.025),anchor(sber),1,.100,.105,.76),
+    chain(fixed(212,156,.025),anchor(april),1,.095,.102,1.08),
+    chain(fixed(300,115,.025),anchor(hmiCharm),2,.102,.105,.32),
+    chain(fixed(280,153,.025),anchor(trophy),2,.088,.093,.25),
+    chain(fixed(233,165,.025),anchor(kartCharm),5,.091,.100,.30),
+    chain(fixed(255,166,-.035),onKart(.25,.99,-1.041),5,.077,.081,.79),
+    chain(onKart(.74,-.31,1.365),anchor(starCharm),3,.082,.089,.45),
+  ];
+
+  let renderer,environment,software=false;
+  try {
+    renderer=new THREE.WebGLRenderer({antialias:true});
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+    renderer.toneMapping=THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure=1.04;
+    const pmrem=new THREE.PMREMGenerator(renderer),room=new RoomEnvironment();
+    environment=pmrem.fromScene(room,.05);
+    scene.environment=environment.texture;
+    scene.environmentIntensity=1.19;
+    pmrem.dispose();room.dispose();
+    const key=new THREE.DirectionalLight('#fffaf3',1.45);
+    key.position.set(-4,5,6);
+    const fill=new THREE.DirectionalLight('#effcff',.65);
+    fill.position.set(3,0,5);
+    scene.add(key,fill);
+  } catch(error) {
+    renderer?.dispose();
+    software=true;
+    renderer=createTrophyCanvas(THREE,stage,scene,camera);
+  }
+
+  const canvas=renderer.domElement;
+  canvas.setAttribute('aria-label','Интерактивная модель брелка с шестью подвесками');
+  stage.prepend(canvas);
+  document.querySelector('.stage-top .chip').textContent=software?'Canvas · резервный режим':'WebGL · 3D';
+  const controls=document.querySelector('.panel');
+  controls.innerHTML='<div><h2>Подвески</h2></div><div class="bundle-charms"></div>';
+  for(const charm of charms){
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='btn';
+    button.textContent=charm.label;
+    charm.button=button;
+    controls.querySelector('.bundle-charms').append(button);
+    button.addEventListener('pointerenter',()=>select(charm.id));
+    button.addEventListener('pointerleave',()=>select(document.activeElement===button?charm.id:null));
+    button.addEventListener('focus',()=>select(charm.id));
+    button.addEventListener('blur',()=>select(null));
+    button.addEventListener('click',()=>select(charm.id));
+  }
+  $('hang').textContent='Сбросить вид';
+  $('hang').removeAttribute('aria-pressed');
+  $('inspect').hidden=true;
+  $('hint').textContent='Наведи или нажми на подвеску';
+
+  let active=null,frame=0,last=0,painted=0,drag=null;
+  let yaw=0,pitch=0,targetYaw=0,targetPitch=0;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const ray=new THREE.Raycaster(),pointer=new THREE.Vector2(),shift=v(0,0,0);
+  function requestRender(){
+    if(!frame&&!document.hidden)frame=requestAnimationFrame(draw);
+  }
+  function select(id){
+    if(id===active)return;
+    active=id;
+    canvas.style.cursor=id?'pointer':'grab';
+    for(const charm of charms)charm.button.classList.toggle('is-current',charm.id===id);
+    requestRender();
+  }
+  function hit(event){
+    const rect=canvas.getBoundingClientRect();
+    pointer.set((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1);
+    ray.setFromCamera(pointer,camera);
+    return ray.intersectObjects(pickables,false)[0]?.object.userData.bundleId??null;
+  }
+  function draw(now){
+    frame=0;
+    if(software&&now-painted<35){requestRender();return;}
+    const amount=reduced.matches?1:1-Math.exp(-11*Math.min(.055,last?(now-last)/1000:.016));
+    last=painted=now;
+    yaw=THREE.MathUtils.lerp(yaw,targetYaw,amount);
+    pitch=THREE.MathUtils.lerp(pitch,targetPitch,amount);
+    assembly.rotation.set(pitch,yaw,0);
+    const focus=charms.find(charm=>charm.id===active);
+    let moving=Math.abs(yaw-targetYaw)+Math.abs(pitch-targetPitch)>.001;
+    for(const charm of charms){
+      shift.set(0,0,0);
+      if(focus&&focus!==charm){
+        shift.subVectors(charm.center,focus.center);
+        const separation=shift.length();
+        shift.normalize().multiplyScalar(.30/(1+separation*.48));
+        shift.y*=.82;
+        shift.z=-.035;
+      }
+      const lean=-.31*shift.x;
+      charm.offset.lerp(shift,amount);
+      charm.lean=THREE.MathUtils.lerp(charm.lean,lean,amount);
+      charm.pivot.position.copy(charm.anchor).add(charm.offset);
+      charm.pivot.rotation.z=charm.angles[2]+charm.lean;
+      charm.pivot.updateMatrix();
+      charm.body.updateMatrix();
+      moving ||= charm.offset.distanceToSquared(shift)>.000003||Math.abs(charm.lean-lean)>.001;
+    }
+    chains.forEach(update=>update());
+    if(software)renderer.render([0,159,150],.31,false,.72);
+    else renderer.render(scene,camera);
+    if(moving)requestRender();
+    else last=0;
+  }
+  function resize(){
+    const w=stage.clientWidth,h=stage.clientHeight;
+    camera.aspect=w/h;
+    camera.position.set(.13,-.18,Math.max(11.9,10.45/camera.aspect));
+    camera.lookAt(.13,-.18,0);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld(true);
+    renderer.setSize(w,h,false);
+    requestRender();
+  }
+
+  canvas.addEventListener('pointerdown',event=>{
+    if(event.button!==0)return;
+    drag={x:event.clientX,y:event.clientY,moved:false};
+    canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener('pointermove',event=>{
+    if(!drag){select(hit(event));return;}
+    const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
+    if(!drag.moved&&Math.hypot(dx,dy)<5)return;
+    drag={x:event.clientX,y:event.clientY,moved:true};
+    select(null);
+    targetYaw+=dx*.009;
+    targetPitch=THREE.MathUtils.clamp(targetPitch+dy*.008,-.70,.70);
+    requestRender();
+  });
+  canvas.addEventListener('pointerup',event=>{
+    if(drag&&!drag.moved){
+      const id=hit(event);
+      select(event.pointerType==='touch'&&active===id?null:id);
+    }
+    drag=null;
+  });
+  canvas.addEventListener('pointercancel',()=>{drag=null;select(null);});
+  canvas.addEventListener('pointerleave',()=>{if(!drag)select(null);});
+  $('hang').addEventListener('click',()=>{
+    targetYaw=targetPitch=0;
+    select(null);
+    requestRender();
+  });
+
+  const observer=new ResizeObserver(resize);
+  observer.observe(stage);
+  msg.hidden=true;
+  resize();
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden){last=0;requestRender();}
+  });
+  window.addEventListener('pagehide',()=>{
+    cancelAnimationFrame(frame);
+    observer.disconnect();
+    renderer.dispose();
+    environment?.dispose();
+  });
+}
+
+if(keyringView){
+  try{
+    initKeyring((await roundedBoxModule).RoundedBoxGeometry);
+  }catch(error){
+    console.error(error);
+    msg.textContent='Не удалось запустить брелок. Попробуй обновить страницу.';
+    msg.hidden=false;
+  }
+}else if (trophy||star||hmi||kart) {
   try {
     const geometryModule=roundedBoxModule?await roundedBoxModule:null;
     initSculptedCharm(geometryModule?.RoundedBoxGeometry);
