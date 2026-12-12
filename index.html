@@ -64,6 +64,7 @@ if (kart) {
   document.querySelector('.eyebrow').textContent = 'БРЕЛОКИ';
   $('workshop-number').textContent = '3D / 06';
   $('charm-number').textContent = '06 / 06';
+  document.querySelector('.intro .chip').lastChild.textContent = ' Модель v02';
   $('sber-link').removeAttribute('aria-current');
   $('kart-link').setAttribute('aria-current','page');
   stage.setAttribute('aria-label','Интерактивная 3D-модель карта Pitpad');
@@ -708,13 +709,16 @@ function createKart(THREE, RoundedBoxGeometry, graphite, steel) {
       const center=turned([[0,halfWidth-.055],[.080,halfWidth-.055],[.093,halfWidth-.072],[.093,halfWidth-.104],[0,halfWidth-.104]],
         insetMetal,'Inset wheel hub',[x,y,z],36);
       center.rotation.z=-sign*Math.PI/2;
+      const innerPlate=mesh(new THREE.CylinderGeometry(.217,.217,.024,36),engine,
+        'Inner wheel backing plate',x-sign*(halfWidth-.048),y,z);
+      innerPlate.rotation.z=-sign*Math.PI/2;
     }
   }
 
   pipe([v(-.839,-.238,1.301),v(-.69,-.249,1.438),v(-.396,-.254,1.503),
         v(.396,-.254,1.503),v(.69,-.249,1.438),v(.839,-.238,1.301)],.073,steel,'Wraparound front silver bumper');
   for(const sign of [-1,1]){
-    const tip=block(.31,.294,.265,.074,hubMetal,'Rounded bumper end',sign*.748,-.169,1.418);
+    const tip=block(.326,.349,.280,.070,hubMetal,'Rounded bumper end',sign*.748,-.154,1.418);
     tip.rotation.y=sign*.18;tip.rotation.x=.21;
   }
   pipe([v(-.66,-.213,-1.17),v(-.57,-.212,-1.376),v(.56,-.212,-1.376),
@@ -771,7 +775,7 @@ function createKart(THREE, RoundedBoxGeometry, graphite, steel) {
   // A continuous bucket surface curves from the cushion into the padded back.
   const spine=new THREE.CatmullRomCurve3([
     v(0,-.053,.300),v(0,-.091,.055),v(0,-.049,-.345),
-    v(0,.085,-.543),v(0,.412,-.645),v(0,.764,-.767),v(0,.989,-.839),
+    v(0,.085,-.543),v(0,.412,-.645),v(0,.739,-.777),v(0,.958,-.859),
   ],false,'centripetal');
   const seatPosition=[],seatIndex=[],rows=45,columns=35;
   const halfWidth=t=>.480-.086*Math.exp(-t*17)-.102*Math.exp(-(1-t)*17);
@@ -805,21 +809,30 @@ function createKart(THREE, RoundedBoxGeometry, graphite, steel) {
   seatGeometry.setAttribute('position',new THREE.Float32BufferAttribute(seatPosition,3));
   seatGeometry.setIndex(seatIndex);seatGeometry.computeVertexNormals();
   mesh(seatGeometry,upholstery,'Single curved bucket seat with raised side bolsters');
+  const seatLip=[];
+  function appendSeatEdge(row,col){
+    const from=(row*rowSize+col)*3;
+    seatLip.push(v(seatPosition[from],seatPosition[from+1]-.015,seatPosition[from+2]+.012));
+  }
+  for(let row=8;row<rows;row+=3)appendSeatEdge(row,1);
+  for(let col=1;col<columns;col+=4)appendSeatEdge(rows,col);
+  for(let row=rows-1;row>=8;row-=3)appendSeatEdge(row,columns-1);
+  pipe(seatLip,.052,upholstery,'Rounded padded edge of bucket',66);
   pipe([v(-.368,.18,-.965),v(-.375,.73,-1.026),v(-.293,1.001,-1.043),
         v(0,1.057,-1.047),v(.293,1.001,-1.043),v(.375,.73,-1.026),
         v(.368,.18,-.965)],.061,steel,'Silver loop behind the seat');
 
-  const wheelCenter=v(0,.605,.278);
+  const wheelCenter=v(0,.573,.271);
   bar(v(0,.122,.475),wheelCenter,.058,dark,'Angled steering column');
   bar(v(0,.258,.425),v(0,.352,.390),.102,hubMetal,'Steering column collar');
   const steering=new THREE.Group();
-  steering.position.copy(wheelCenter);steering.rotation.x=-.58;body.add(steering);
+  steering.position.copy(wheelCenter);steering.rotation.x=-1.05;body.add(steering);
   const wheel=new THREE.Mesh(new THREE.TorusGeometry(.299,.062,18,64),rubber);
   wheel.name='Padded steering wheel';steering.add(wheel);
-  const hub=new THREE.Mesh(new THREE.SphereGeometry(.077,20,14),dark);
+  const hub=new THREE.Mesh(new THREE.SphereGeometry(.057,20,14),dark);
   hub.scale.z=.52;steering.add(hub);
-  for(const angle of [Math.PI/6,5*Math.PI/6,3*Math.PI/2]){
-    const spoke=new THREE.Mesh(new RoundedBoxGeometry(.065,.276,.037,3,.015),dark);
+  for(const angle of [7*Math.PI/6,11*Math.PI/6]){
+    const spoke=new THREE.Mesh(new RoundedBoxGeometry(.050,.270,.033,3,.014),dark);
     spoke.position.set(Math.cos(angle)*.14,Math.sin(angle)*.14,0);
     spoke.rotation.z=angle-Math.PI/2;steering.add(spoke);
   }
@@ -1096,8 +1109,8 @@ float satinHash(vec3 p) {
   stage.prepend(canvas);
   msg.hidden=true;
 
-  const defaultYaw=kart?-.66:-.19;
-  const defaultPitch=kart?.43:.10;
+  const defaultYaw=kart?-.72:-.19;
+  const defaultPitch=kart?.49:.10;
   const state={mode:'hang',yaw:defaultYaw,pitch:defaultPitch,targetYaw:defaultYaw,targetPitch:defaultPitch,swing:0,velocity:0,hover:false,drag:null,dark:false,dirty:true};
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
