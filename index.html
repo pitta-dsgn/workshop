@@ -67,7 +67,7 @@ if(keyringView){
   $('workshop-number').textContent='3D / В СБОРЕ';
   $('charm-number').textContent='6 подвесок';
   $('charm-title').textContent='Брелок в сборе';
-  document.querySelector('.intro .chip').lastChild.textContent=' Модель v09';
+  document.querySelector('.intro .chip').lastChild.textContent=' Модель v10';
   $('charm-description').textContent='Шесть подвесок на одном кольце';
   document.querySelector('.eyebrow').textContent='БРЕЛОКИ';
   document.body.classList.add('keyring-preview');
@@ -1401,7 +1401,8 @@ function initKeyring(RoundedBoxGeometry) {
       mesh.userData.bundleId=id;
       pickables.push(mesh);
     });
-    return {id,label,pivot,anchor,center};
+    const upright=new THREE.Quaternion().setFromEuler(new THREE.Euler(angles[0],angles[1],0));
+    return {id,label,pivot,anchor,center,upright,restTilt:angles[2]};
   }
   const v=(x,y,z)=>new THREE.Vector3(x,y,z);
   const sber=mount('sber','Сбер',createBundleAcrylic(false),point(184,137,.055),
@@ -1462,7 +1463,11 @@ function initKeyring(RoundedBoxGeometry) {
   ];
 
   // The chains keep their length while the top links slide along the ring.
-  const forward=v(0,0,1);
+  const forward=v(0,0,1),vertical=v(0,1,0);
+  const axialCorrection=new THREE.Quaternion();
+  function railLean(angle){
+    return Math.sin(angle)*THREE.MathUtils.smoothstep(Math.abs(angle),.045,.22);
+  }
   const reach={sber:.61,april:.67,hmi:.88,trophy:.64,kart:.94,star:.56};
   for(const [index,charm] of charms.entries()){
     charm.arm=charm.center.clone().sub(charm.hinge);
@@ -1473,6 +1478,13 @@ function initKeyring(RoundedBoxGeometry) {
     charm.attachmentZ=charm.hinge.z;
     charm.railRadius=Math.hypot(offset.x,offset.y);
     charm.railRest=charm.railAngle=charm.railTarget=Math.atan2(offset.x,-offset.y);
+    // Keep the oblique resting pose, but remove its lean at the bottom of the ring.
+    const lean=railLean(charm.railRest);
+    charm.rollStrength=charm.restTilt*lean>0?charm.restTilt/lean:.20;
+    charm.restRoll=charm.rollStrength*lean;
+    const screenUp=vertical.clone().applyQuaternion(charm.upright);
+    axialCorrection.setFromAxisAngle(forward,Math.atan2(screenUp.x,screenUp.y));
+    charm.upright.premultiply(axialCorrection);
     charm.railSpeed=0;
     charm.railForce=0;
     charm.actualCenter=charm.center.clone();
@@ -1529,8 +1541,12 @@ function initKeyring(RoundedBoxGeometry) {
     for(const {a,b,probes} of collisionPairs){
       let overlap=0,nx=0,ny=0;
       for(const probe of probes){
-        const dx=b.actualCenter.x+probe.bx-a.actualCenter.x-probe.ax;
-        const dy=b.actualCenter.y+probe.by-a.actualCenter.y-probe.ay;
+        const ax=probe.ax*a.rollCos-probe.ay*a.rollSin;
+        const ay=probe.ax*a.rollSin+probe.ay*a.rollCos;
+        const bx=probe.bx*b.rollCos-probe.by*b.rollSin;
+        const by=probe.bx*b.rollSin+probe.by*b.rollCos;
+        const dx=b.actualCenter.x+bx-a.actualCenter.x-ax;
+        const dy=b.actualCenter.y+by-a.actualCenter.y-ay;
         const dz=(b.actualCenter.z+probe.bz-a.actualCenter.z-probe.az)*.72;
         const distance=Math.hypot(dx,dy,dz),depth=probe.reach-distance;
         if(depth<=overlap||distance<.001)continue;
@@ -1584,7 +1600,6 @@ function initKeyring(RoundedBoxGeometry) {
   function stepPendulums(dt,focus,held){
     for(const charm of charms){
       poseCharm(charm);
-      charm.actualCenter.copy(charm.center).sub(charm.anchor).add(charm.pivot.position);
       charm.weight.copy(charm.arm).applyAxisAngle(forward,charm.angle);
       const dx=charm.pivot.position.x-charm.hinge.x,dy=charm.pivot.position.y-charm.hinge.y;
       const rx=charm.hinge.x-ringCenter.x,ry=charm.hinge.y-ringCenter.y;
@@ -1638,6 +1653,15 @@ function initKeyring(RoundedBoxGeometry) {
     // Reserve the extra length of the bowed path in the two long chains.
     const slack=2*charm.bow**2/(3*charm.chainLength);
     charm.pivot.position.copy(charm.hinge).add(chainEnd.setLength(charm.chainLength-slack));
+    const roll=charm.rollStrength*railLean(charm.railAngle);
+    axialCorrection.setFromAxisAngle(forward,roll);
+    charm.pivot.quaternion.copy(charm.upright).premultiply(axialCorrection);
+
+    const change=roll-charm.restRoll;
+    charm.rollCos=Math.cos(change);
+    charm.rollSin=Math.sin(change);
+    charm.actualCenter.copy(charm.center).sub(charm.anchor)
+      .applyAxisAngle(forward,change).add(charm.pivot.position);
   }
 
   let renderer,environment,software=false;
