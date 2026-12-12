@@ -16,7 +16,7 @@ header strong{letter-spacing:.05em}.charms{display:flex;gap:8px;align-items:cent
 @media(max-width:420px){main{padding:12px}.stage{min-height:415px}.stage-top .chip{font-size:10px;padding:7px 8px}.btn{padding:8px 10px}}
 .field[hidden]{display:none}
 @media(max-width:480px){header{flex-wrap:wrap;gap:8px}.charms{margin-right:0;flex-wrap:wrap}.charms a{padding:7px 8px}#workshop-number{display:none}}
-.bundle-charms{display:grid;gap:8px}.bundle-charms .btn{text-align:left}.bundle-charms .is-current{background:#242824;color:#fff;border-color:#242824}.bundle-stage canvas{touch-action:none}
+.bundle-charms{display:grid;gap:8px}.bundle-charms .btn{text-align:left}.bundle-charms .is-current{background:#242824;color:#fff;border-color:#242824}.keyring-preview,.bundle-stage,.bundle-stage .stage-msg{background:#fff}.bundle-stage{border-color:#e8e8e8}.bundle-stage canvas{touch-action:none}
 @media(max-width:800px){.bundle-charms{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
@@ -67,9 +67,10 @@ if(keyringView){
   $('workshop-number').textContent='3D / В СБОРЕ';
   $('charm-number').textContent='6 подвесок';
   $('charm-title').textContent='Брелок в сборе';
-  document.querySelector('.intro .chip').lastChild.textContent=' Модель v04';
+  document.querySelector('.intro .chip').lastChild.textContent=' Модель v05';
   $('charm-description').textContent='Шесть подвесок на одном кольце';
   document.querySelector('.eyebrow').textContent='БРЕЛОКИ';
+  document.body.classList.add('keyring-preview');
   stage.classList.add('bundle-stage');
   stage.setAttribute('aria-label','Интерактивный брелок в сборе');
 }
@@ -922,7 +923,7 @@ function createTrophyCanvas(THREE, stage, scene, camera) {
 
   function render(tint,roughness,dark,transparency) {
     const data=pixels.data;
-    const bg=dark?[41,45,41]:[241,243,236];
+    const bg=keyringView?[255,255,255]:dark?[41,45,41]:[241,243,236];
     zBuffer.fill(Infinity);
     pinCoverage?.fill(0);
     for(let i=0;i<data.length;i+=4){
@@ -1360,7 +1361,7 @@ function createBundleAcrylic(isApril) {
 
 function initKeyring(RoundedBoxGeometry) {
   const scene=new THREE.Scene();
-  scene.background=new THREE.Color('#f1f3ec');
+  scene.background=new THREE.Color('#ffffff');
   const camera=new THREE.PerspectiveCamera(33,1,.1,45);
   const assembly=new THREE.Group();
   scene.add(assembly);
@@ -1400,21 +1401,21 @@ function initKeyring(RoundedBoxGeometry) {
       mesh.userData.bundleId=id;
       pickables.push(mesh);
     });
-    return {id,label,pivot,body,anchor,angles,center,offset:new THREE.Vector3(),lean:0};
+    return {id,label,pivot,anchor,angles,center};
   }
   const v=(x,y,z)=>new THREE.Vector3(x,y,z);
   const sber=mount('sber','Сбер',createBundleAcrylic(false),point(184,115,.055),
     v(.673,.866,0),.57,[.04,.15,-.54],point(140,132));
-  const april=mount('april','Аптека «Апрель»',createBundleAcrylic(true),point(199,162,.15),
-    v(0,1.75,0),.67,[.10,-.13,-.72],point(145,223));
+  const april=mount('april','Аптека «Апрель»',createBundleAcrylic(true),point(200,165,.15),
+    v(0,1.75,0),.67,[.10,-.13,-.62],point(153,231));
   const trophyBody=createTrophy(THREE,SVGLoader,metal).body;
   trophyBody.children.find(part=>part.name==='Jump ring')?.removeFromParent();
   const trophy=mount('trophy','Кубок Т-Банка',trophyBody,point(297,171,-.02),
     v(0,1.294,-.045),.59,[.12,.14,.32],point(319,227));
   const hmiBody=createHMI(THREE,hmiPlastic,metal).body;
   hmiBody.children.find(part=>part.name==='Upper attachment link')?.removeFromParent();
-  const hmiCharm=mount('hmi','ТКЗ — HMI',hmiBody,point(322,114,-.10),
-    v(-1.430,.831,-.027),.67,[.07,-.15,.73],point(399,91));
+  const hmiCharm=mount('hmi','ТКЗ — HMI',hmiBody,point(322,118,-.10),
+    v(-1.430,.831,-.027),.67,[.07,-.15,.62],point(402,100));
   const kartCharm=mount('kart','Карт Pitpad',createKart(THREE,RoundedBoxGeometry,graphite,metal).body,
     point(230,232,.02),v(0,1.281,-1.053),.86,[.29,-.29,-.055],point(209,309));
   const starBody=createStar(THREE,turquoise,metal).body;
@@ -1425,35 +1426,105 @@ function initKeyring(RoundedBoxGeometry) {
 
   const linkMesh=new THREE.TorusGeometry(1,.24,10,26);
   const yAxis=v(0,1,0),linkDirection=v(0,0,0),spin=new THREE.Quaternion();
-  function chain(start,end,count,width,depth,twist) {
+  function chain(charm,hinge,count,width,depth,twist) {
+    charm.hinge=hinge;
     const links=Array.from({length:count},()=>{
       const link=new THREE.Mesh(linkMesh,metal);
       assembly.add(link);
       return link;
     });
     return ()=>{
-      const first=start(),last=end();
-      linkDirection.subVectors(last,first).normalize();
-      const pitch=first.distanceTo(last)/links.length;
+      const end=charm.pivot.position;
+      linkDirection.subVectors(end,hinge).normalize();
+      const pitch=charm.chainLength/links.length;
       for(let i=0;i<links.length;i++){
         const link=links[i];
-        link.position.lerpVectors(first,last,(i+.5)/links.length);
+        link.position.lerpVectors(hinge,end,(i+.5)/links.length);
         link.scale.set(width,pitch*.68,depth);
         spin.setFromAxisAngle(yAxis,twist+i*Math.PI*.51);
         link.quaternion.setFromUnitVectors(yAxis,linkDirection).multiply(spin);
       }
     };
   }
-  const fixed=(x,y,z)=>()=>point(x,y,z);
-  const anchor=charm=>()=>charm.pivot.position;
   const chains=[
-    chain(fixed(190,110,.025),anchor(sber),1,.100,.105,.76),
-    chain(fixed(212,156,.025),anchor(april),1,.095,.102,1.08),
-    chain(fixed(300,115,.025),anchor(hmiCharm),2,.102,.105,.32),
-    chain(fixed(280,153,.025),anchor(trophy),2,.088,.093,.25),
-    chain(fixed(233,165,.025),anchor(kartCharm),5,.091,.100,.30),
-    chain(fixed(259,166,-.04),anchor(starCharm),18,.075,.082,.79),
+    chain(sber,point(190,110,.025),1,.100,.105,.76),
+    chain(april,point(212,156,.025),1,.095,.102,1.08),
+    chain(hmiCharm,point(300,115,.025),2,.102,.105,.32),
+    chain(trophy,point(280,153,.025),2,.088,.093,.25),
+    chain(kartCharm,point(233,165,.025),5,.091,.100,.30),
+    chain(starCharm,point(259,166,-.04),18,.075,.082,.79),
   ];
+
+  // Each chain has a fixed hinge on the ring and keeps its length as it swings.
+  const forward=v(0,0,1);
+  const reach={sber:.61,april:.67,hmi:.88,trophy:.64,kart:.94,star:.56};
+  for(const [index,charm] of charms.entries()){
+    charm.arm=charm.center.clone().sub(charm.hinge);
+    charm.length=charm.arm.length();
+    charm.chainVector=charm.anchor.clone().sub(charm.hinge);
+    charm.chainLength=charm.chainVector.length();
+    charm.angle=(index%2?1:-1)*.040;
+    charm.speed=0;
+    charm.twist=0;
+    charm.twistSpeed=0;
+    charm.emphasis=0;
+    charm.weight=charm.arm.clone();
+    charm.torque=0;
+  }
+  const chainEnd=v(0,0,0),depthDirection=v(0,0,0);
+
+  function addTorque(charm,fx,fy,focus){
+    if(charm===focus)return;
+    charm.torque+=(charm.weight.x*fy-charm.weight.y*fx)/(charm.length**2);
+  }
+
+  function stepPendulums(dt,focus){
+    for(const charm of charms){
+      charm.weight.copy(charm.arm).applyAxisAngle(forward,charm.angle);
+      charm.torque=0;
+    }
+    if(focus){
+      for(let i=0;i<charms.length-1;i++)for(let j=i+1;j<charms.length;j++){
+        const a=charms[i],b=charms[j],direct=a===focus||b===focus;
+        const dx=b.hinge.x+b.weight.x-a.hinge.x-a.weight.x;
+        const dy=b.hinge.y+b.weight.y-a.hinge.y-a.weight.y;
+        const dz=(b.hinge.z+b.weight.z-a.hinge.z-a.weight.z)*.36;
+        const distance=Math.hypot(dx,dy,dz);
+        const overlap=reach[a.id]+reach[b.id]+(direct?.83:.035)-distance;
+        if(overlap<=0||distance<.001)continue;
+        const pressure=(direct?24:11)*overlap/distance;
+        addTorque(a,-dx*pressure,-dy*pressure,focus);
+        addTorque(b,dx*pressure,dy*pressure,focus);
+      }
+    }
+    for(const charm of charms){
+      const stiffness=19+9/Math.max(.7,charm.length);
+      const damping=focus?7.8:4.7;
+      const restoring=-stiffness*Math.sin(charm.angle);
+      charm.speed+=(restoring+charm.torque-damping*charm.speed)*dt;
+      charm.angle+=charm.speed*dt;
+      const limit=Math.min(.38,.57/charm.length);
+      if(Math.abs(charm.angle)>limit){
+        charm.angle=Math.sign(charm.angle)*limit;
+        charm.speed=0;
+      }
+      charm.twistSpeed+=(charm.speed*3.1-20*charm.twist-5.8*charm.twistSpeed)*dt;
+      charm.twist+=charm.twistSpeed*dt;
+    }
+  }
+
+  function poseCharm(charm){
+    const lift=charm.emphasis*.28;
+    chainEnd.copy(charm.chainVector).applyAxisAngle(forward,charm.angle);
+    depthDirection.copy(forward).addScaledVector(chainEnd,-chainEnd.z/(charm.chainLength**2)).normalize();
+    chainEnd.multiplyScalar(Math.cos(lift)).addScaledVector(depthDirection,charm.chainLength*Math.sin(lift));
+    charm.pivot.position.copy(charm.hinge).add(chainEnd);
+    charm.pivot.rotation.set(
+      charm.angles[0]-charm.emphasis*.078,
+      charm.angles[1]+charm.twist+.135*charm.emphasis,
+      charm.angles[2]+.82*charm.angle-.025*charm.speed,
+    );
+  }
 
   let renderer,environment,software=false;
   try {
@@ -1501,53 +1572,71 @@ function initKeyring(RoundedBoxGeometry) {
   $('inspect').hidden=true;
   $('hint').textContent='Наведи или нажми на подвеску';
 
-  let active=null,frame=0,last=0,painted=0,drag=null;
+  let active=null,frame=0,last=0,painted=0,drag=null,hoverTimer=0;
   let yaw=0,pitch=0,targetYaw=0,targetPitch=0;
+  let settleWithoutMotion=true;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const ray=new THREE.Raycaster(),pointer=new THREE.Vector2(),shift=v(0,0,0);
+  const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();
   function requestRender(){
     if(!frame&&!document.hidden)frame=requestAnimationFrame(draw);
   }
   function select(id){
+    clearTimeout(hoverTimer);
+    hoverTimer=0;
     if(id===active)return;
     active=id;
+    settleWithoutMotion=true;
     canvas.style.cursor=id?'pointer':'grab';
     for(const charm of charms)charm.button.classList.toggle('is-current',charm.id===id);
     requestRender();
   }
-  function hit(event){
+  function hit(event,preferActive=false){
     const rect=canvas.getBoundingClientRect();
     pointer.set((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1);
     ray.setFromCamera(pointer,camera);
-    return ray.intersectObjects(pickables,false)[0]?.object.userData.bundleId??null;
+    const hits=ray.intersectObjects(pickables,false);
+    if(preferActive&&active&&hits.some(({object})=>object.userData.bundleId===active))return active;
+    return hits[0]?.object.userData.bundleId??null;
+  }
+  function trackHover(event){
+    const id=hit(event,true);
+    clearTimeout(hoverTimer);
+    hoverTimer=0;
+    if(id===active)return;
+    if(!active){select(id);return;}
+    const position={clientX:event.clientX,clientY:event.clientY};
+    hoverTimer=setTimeout(()=>select(hit(position,true)),id?100:170);
   }
   function draw(now){
     frame=0;
     if(software&&now-painted<35){requestRender();return;}
-    const amount=reduced.matches?1:1-Math.exp(-11*Math.min(.055,last?(now-last)/1000:.016));
+    const dt=Math.min(.055,last?(now-last)/1000:.016);
+    const amount=reduced.matches?1:1-Math.exp(-11*dt);
     last=painted=now;
     yaw=THREE.MathUtils.lerp(yaw,targetYaw,amount);
     pitch=THREE.MathUtils.lerp(pitch,targetPitch,amount);
     assembly.rotation.set(pitch,yaw,0);
     const focus=charms.find(charm=>charm.id===active);
+    if(reduced.matches){
+      if(settleWithoutMotion){
+        for(const charm of charms)charm.angle=charm.speed=charm.twist=charm.twistSpeed=0;
+        for(let i=0;i<110;i++)stepPendulums(1/120,focus);
+        for(const charm of charms)charm.speed=charm.twist=charm.twistSpeed=0;
+        settleWithoutMotion=false;
+      }
+    }else{
+      const iterations=Math.ceil(dt*120);
+      for(let i=0;i<iterations;i++)stepPendulums(dt/iterations,focus);
+    }
     let moving=Math.abs(yaw-targetYaw)+Math.abs(pitch-targetPitch)>.001;
     for(const charm of charms){
-      shift.set(0,0,0);
-      if(focus&&focus!==charm){
-        shift.subVectors(charm.center,focus.center);
-        const separation=shift.length();
-        shift.normalize().multiplyScalar(.30/(1+separation*.48));
-        shift.y*=.82;
-        shift.z=-.035;
+      const target=Number(charm===focus);
+      charm.emphasis=THREE.MathUtils.lerp(charm.emphasis,target,amount);
+      poseCharm(charm);
+      if(!reduced.matches){
+        moving ||= Math.abs(charm.speed)>.006||Math.abs(charm.twistSpeed)>.006
+          ||Math.abs(charm.emphasis-target)>.004||(!focus&&Math.abs(charm.angle)>.003);
       }
-      const lean=-.31*shift.x;
-      charm.offset.lerp(shift,amount);
-      charm.lean=THREE.MathUtils.lerp(charm.lean,lean,amount);
-      charm.pivot.position.copy(charm.anchor).add(charm.offset);
-      charm.pivot.rotation.z=charm.angles[2]+charm.lean;
-      charm.pivot.updateMatrix();
-      charm.body.updateMatrix();
-      moving ||= charm.offset.distanceToSquared(shift)>.000003||Math.abs(charm.lean-lean)>.001;
     }
     chains.forEach(update=>update());
     if(software)renderer.render([0,159,150],.31,false,.72);
@@ -1572,7 +1661,7 @@ function initKeyring(RoundedBoxGeometry) {
     canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener('pointermove',event=>{
-    if(!drag){select(hit(event));return;}
+    if(!drag){if(event.pointerType!=='touch')trackHover(event);return;}
     const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
     if(!drag.moved&&Math.hypot(dx,dy)<5)return;
     drag={x:event.clientX,y:event.clientY,moved:true};
@@ -1604,6 +1693,7 @@ function initKeyring(RoundedBoxGeometry) {
     if(!document.hidden){last=0;requestRender();}
   });
   window.addEventListener('pagehide',()=>{
+    clearTimeout(hoverTimer);
     cancelAnimationFrame(frame);
     observer.disconnect();
     renderer.dispose();
