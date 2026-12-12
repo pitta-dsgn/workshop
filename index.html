@@ -64,7 +64,7 @@ if (kart) {
   document.querySelector('.eyebrow').textContent = 'БРЕЛОКИ';
   $('workshop-number').textContent = '3D / 06';
   $('charm-number').textContent = '06 / 06';
-  document.querySelector('.intro .chip').lastChild.textContent = ' Модель v03';
+  document.querySelector('.intro .chip').lastChild.textContent = ' Модель v04';
   $('sber-link').removeAttribute('aria-current');
   $('kart-link').setAttribute('aria-current','page');
   stage.setAttribute('aria-label','Интерактивная 3D-модель карта Pitpad');
@@ -739,7 +739,9 @@ function createKart(THREE, RoundedBoxGeometry, graphite, steel) {
   const panel=new THREE.ExtrudeGeometry(noseShape,{
     depth:.124,bevelEnabled:true,bevelThickness:.057,bevelSize:.047,bevelSegments:5,curveSegments:12,
   });
-  const noseSlope=.345,noseBase=.304;
+  const noseSlope=.435;
+  // Increase the rake about the bumper contact point.
+  const noseBase=.304+(noseSlope-.345)*1.476;
   panel.rotateX(-Math.PI/2);
   const panelPoints=panel.attributes.position;
   for(let i=0;i<panelPoints.count;i++)panelPoints.setY(i,panelPoints.getY(i)+noseBase-noseSlope*panelPoints.getZ(i));
@@ -827,14 +829,14 @@ function createKart(THREE, RoundedBoxGeometry, graphite, steel) {
         v(0,1.057,-1.047),v(.293,1.001,-1.043),v(.375,.73,-1.026),
         v(.368,.18,-.965)],.061,steel,'Silver loop behind the seat');
 
-  const columnZ=.234;
-  const columnFoot=v(0,noseSurface(columnZ)-.024,columnZ);
-  const wheelCenter=v(0,.665,.079);
+  const rearWallZ=.082;
+  const mountHeight=noseSurface(rearWallZ)-.111;
+  const columnFoot=v(0,mountHeight,.013);
+  const wheelCenter=v(0,.742,-.173);
   const columnDirection=wheelCenter.clone().sub(columnFoot).normalize();
-  bar(columnFoot,wheelCenter,.054,dark,'Steering column tilted towards the seat');
-  bar(columnFoot.clone().addScaledVector(columnDirection,.005),
-    columnFoot.clone().addScaledVector(columnDirection,.102),.093,hubMetal,
-    'Collar fixed into the top of the nose');
+  bar(v(0,mountHeight,.105),columnFoot,.083,hubMetal,
+    'Collar seated into the rear wall facing the seat');
+  bar(columnFoot,wheelCenter,.050,dark,'Steering column leaving the rear wall');
   const steering=new THREE.Group();
   steering.position.copy(wheelCenter);
   steering.quaternion.setFromUnitVectors(v(0,0,1),columnDirection);
