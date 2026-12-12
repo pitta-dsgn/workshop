@@ -64,7 +64,7 @@ if (kart) {
   document.querySelector('.eyebrow').textContent = 'БРЕЛОКИ';
   $('workshop-number').textContent = '3D / 06';
   $('charm-number').textContent = '06 / 06';
-  document.querySelector('.intro .chip').lastChild.textContent = ' Модель v06';
+  document.querySelector('.intro .chip').lastChild.textContent = ' Модель v07';
   $('sber-link').removeAttribute('aria-current');
   $('kart-link').setAttribute('aria-current','page');
   stage.setAttribute('aria-label','Интерактивная 3D-модель карта Pitpad');
@@ -718,17 +718,17 @@ function createKart(THREE, RoundedBoxGeometry, graphite, steel) {
   pipe([v(-.839,-.238,1.301),v(-.676,-.249,1.407),v(-.422,-.246,1.386),
         v(.422,-.246,1.386),v(.676,-.249,1.407),v(.839,-.238,1.301)],
         .073,steel,'Front bumper seated underneath the nose');
+  // The end caps rise lengthwise toward the front tires.
+  const capProfile=roundedPolygon([
+    [-.162,-.110],[.170,-.110],[.170,-.024],[-.118,.104],[-.162,.090],
+  ].map(([z,y])=>new THREE.Vector2(z,y)));
+  const capGeometry=new THREE.ExtrudeGeometry(capProfile,{
+    depth:.196,bevelEnabled:true,bevelThickness:.031,bevelSize:.029,bevelSegments:6,curveSegments:8,
+  });
+  capGeometry.translate(0,0,-.196/2);
+  capGeometry.rotateY(-Math.PI/2);
   for(const sign of [-1,1]){
-    const profile=roundedPolygon([
-      [-.150,-.130],[.152,-.130],[.152,.123],[.118,.184],[-.150,.021],
-    ].map(([x,y])=>new THREE.Vector2(sign*x,y)));
-    const geometry=new THREE.ExtrudeGeometry(profile,{
-      depth:.205,bevelEnabled:true,bevelThickness:.038,bevelSize:.034,bevelSegments:5,curveSegments:8,
-    });
-    geometry.translate(0,0,-.205/2);
-    const tip=mesh(geometry,hubMetal,'Triangular bumper end');
-    tip.position.set(sign*.748,-.154,1.410);
-    tip.rotation.set(.12,sign*.15,0);
+    mesh(capGeometry,hubMetal,'Low wedge bumper end',sign*.755,-.190,1.411);
   }
   pipe([v(-.66,-.213,-1.17),v(-.57,-.212,-1.376),v(.56,-.212,-1.376),
         v(.66,-.213,-1.17)],.056,steel,'Rear guard');
@@ -772,7 +772,7 @@ function createKart(THREE, RoundedBoxGeometry, graphite, steel) {
   printTexture.colorSpace=THREE.SRGBColorSpace;
   printTexture.anisotropy=4;
   const print=new THREE.MeshBasicMaterial({map:printTexture,transparent:true,alphaTest:.16,side:THREE.FrontSide,depthWrite:false,toneMapped:false});
-  const printWidth=.645,printLength=.403,printCenter=(noseFront+noseRear)/2;
+  const printWidth=.825,printLength=.515,printCenter=(noseFront+noseRear)/2;
   print.userData.kartPart='logo';
   print.userData.kartDecal={width:decalCanvas.width,height:decalCanvas.height,
     rgb:ctx.getImageData(0,0,decalCanvas.width,decalCanvas.height).data,printWidth,printLength,printCenter};
@@ -788,55 +788,55 @@ function createKart(THREE, RoundedBoxGeometry, graphite, steel) {
   decal.setIndex([0,2,1,1,2,3]);decal.computeVertexNormals();
   mesh(decal,print,'Pitpad mark from the Figma flat vector');
 
-  // A continuous bucket surface curves from the cushion into the padded back.
+  // Sweep one smooth upholstered shell from the cushion into the backrest.
   const spine=new THREE.CatmullRomCurve3([
-    v(0,-.053,.300),v(0,-.091,.055),v(0,-.049,-.345),
-    v(0,.085,-.543),v(0,.412,-.645),v(0,.739,-.777),v(0,.958,-.859),
+    v(0,-.035,.307),v(0,-.076,.096),v(0,-.058,-.266),
+    v(0,.042,-.499),v(0,.291,-.642),v(0,.631,-.757),v(0,.96,-.866),
   ],false,'centripetal');
-  const seatPosition=[],seatIndex=[],rows=45,columns=35;
-  const halfWidth=t=>.480-.086*Math.exp(-t*17)-.092*THREE.MathUtils.smoothstep(t,.76,1);
-  for(let side=0;side<2;side++)for(let row=0;row<=rows;row++){
-    const t=row/rows,p=spine.getPoint(t),tangent=spine.getTangent(t);
-    const normal=v(0,-tangent.z,tangent.y).normalize();
-    const endFade=Math.sin(Math.PI*t)**.44;
-    for(let col=0;col<=columns;col++){
-      const across=2*col/columns-1;
-      const rim=.173*Math.abs(across)**4*endFade+.022*(1-across*across);
-      const thickness=.105*(.65+.35*endFade);
-      const offset=side===0?rim:rim-thickness;
-      const crown=THREE.MathUtils.smoothstep(t,.70,1);
-      const roundCorner=crown*Math.abs(across)**3;
-      seatPosition.push(across*halfWidth(t),p.y+normal.y*offset-.119*roundCorner,
-        p.z+normal.z*offset+.053*roundCorner);
+  const seatPosition=[],seatIndex=[];
+  const sides=96,surfaceSteps=24,bevelSteps=12,bevelRadius=.095,halfThickness=.050;
+  const outline=Array.from({length:sides},(_,i)=>{
+    const angle=i*2*Math.PI/sides;
+    const x=Math.cos(angle),y=Math.sin(angle);
+    const scale=(Math.abs(x)**7+Math.abs(y)**7)**(-1/7);
+    return [x*scale,y*scale];
+  });
+  function addSeatVertex(across,along,depth){
+    const t=.5+.5*along;
+    const p=spine.getPointAt(t),tangent=spine.getTangentAt(t);
+    const width=.466-.050*Math.exp(-t*9)-.047*THREE.MathUtils.smoothstep(t,.70,1);
+    const bolster=.123*THREE.MathUtils.smootherstep(Math.abs(across),.49,1)
+      *(.55+.45*Math.sin(Math.PI*t));
+    const offset=depth+bolster;
+    seatPosition.push(across*width,p.y-tangent.z*offset,p.z+tangent.y*offset);
+  }
+  function addSeatRing(radius,depth){
+    for(const [x,y] of outline)addSeatVertex(x*radius,y*radius,depth);
+  }
+  addSeatVertex(0,0,halfThickness);
+  for(let i=1;i<=surfaceSteps;i++)addSeatRing((1-bevelRadius)*i/surfaceSteps,halfThickness);
+  for(let i=1;i<=bevelSteps;i++){
+    const angle=Math.PI*i/bevelSteps;
+    addSeatRing(1-bevelRadius+bevelRadius*Math.sin(angle),halfThickness*Math.cos(angle));
+  }
+  for(let i=surfaceSteps-1;i>0;i--)addSeatRing((1-bevelRadius)*i/surfaceSteps,-halfThickness);
+  const end=seatPosition.length/3,ringCount=(end-1)/sides;
+  addSeatVertex(0,0,-halfThickness);
+  for(let i=0;i<sides;i++){
+    const next=(i+1)%sides;
+    seatIndex.push(0,1+i,1+next);
+    for(let ring=0;ring<ringCount-1;ring++){
+      const a=1+ring*sides,b=a+sides;
+      seatIndex.push(a+i,b+i,b+next,a+i,b+next,a+next);
     }
-  }
-  const rowSize=columns+1,sideSize=(rows+1)*rowSize;
-  for(let side=0;side<2;side++)for(let row=0;row<rows;row++)for(let col=0;col<columns;col++){
-    const a=side*sideSize+row*rowSize+col,b=a+1,c=a+rowSize,d=c+1;
-    if(side===0)seatIndex.push(a,b,c,b,d,c);else seatIndex.push(a,c,b,b,c,d);
-  }
-  const edge=[];
-  for(let col=0;col<=columns;col++)edge.push(col);
-  for(let row=1;row<=rows;row++)edge.push(row*rowSize+columns);
-  for(let col=columns-1;col>=0;col--)edge.push(rows*rowSize+col);
-  for(let row=rows-1;row>0;row--)edge.push(row*rowSize);
-  for(let i=0;i<edge.length;i++){
-    const a=edge[i],b=edge[(i+1)%edge.length];
-    seatIndex.push(a,a+sideSize,b,b,a+sideSize,b+sideSize);
+    const last=1+(ringCount-1)*sides;
+    seatIndex.push(last+i,end,last+next);
   }
   const seatGeometry=new THREE.BufferGeometry();
   seatGeometry.setAttribute('position',new THREE.Float32BufferAttribute(seatPosition,3));
-  seatGeometry.setIndex(seatIndex);seatGeometry.computeVertexNormals();
-  mesh(seatGeometry,upholstery,'Single curved bucket seat with raised side bolsters');
-  const seatLip=[];
-  function appendSeatEdge(row,col){
-    const from=(row*rowSize+col)*3;
-    seatLip.push(v(seatPosition[from],seatPosition[from+1]-.015,seatPosition[from+2]+.012));
-  }
-  for(let row=8;row<rows;row+=3)appendSeatEdge(row,1);
-  for(let col=1;col<columns;col+=4)appendSeatEdge(rows,col);
-  for(let row=rows-1;row>=8;row-=3)appendSeatEdge(row,columns-1);
-  pipe(seatLip,.052,upholstery,'Rounded padded edge of bucket',66);
+  seatGeometry.setIndex(seatIndex);
+  seatGeometry.computeVertexNormals();
+  mesh(seatGeometry,upholstery,'Seamless rounded bucket seat');
   pipe([v(-.368,.18,-.965),v(-.375,.73,-1.026),v(-.293,1.001,-1.043),
         v(0,1.057,-1.047),v(.293,1.001,-1.043),v(.375,.73,-1.026),
         v(.368,.18,-.965)],.061,steel,'Silver loop behind the seat');
@@ -845,7 +845,7 @@ function createKart(THREE, RoundedBoxGeometry, graphite, steel) {
   const columnFoot=v(0,mountHeight,noseRear-.069);
   // Align the steering axis with the fairing so the wheel plane is perpendicular to it.
   const columnDirection=v(0,noseSlope,-1).normalize();
-  const wheelCenter=columnFoot.clone().addScaledVector(columnDirection,.332);
+  const wheelCenter=columnFoot.clone().addScaledVector(columnDirection,.228);
   bar(v(0,mountHeight,noseRear+.023),columnFoot,.083,hubMetal,
     'Collar seated into the rear wall facing the seat');
   bar(columnFoot,wheelCenter,.050,dark,'Steering column leaving the rear wall');
